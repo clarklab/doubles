@@ -92,135 +92,133 @@ export const PUZZLES = [
   },
   {
     "id": 5,
-    "tiles": "AMCOOKVAND",
+    "tiles": "CATCHHEKID",
     "lengths": [
+      5,
       2,
-      4,
       3
     ],
-    "trap": "COOK is the obvious four-letter word. DOCK scores more and leaves O unused. Doubling K and making DOCK the double word beats COOK.",
-    "fillCount": 9,
+    "trap": "CATCH looks like the long word to keep, with HE and KID beside it. CHECK uses both C tiles. Doubling C and making CHECK the double word scores more than CATCH.",
+    "fillCount": 3,
     "ideal": {
       "words": [
-        "AM",
-        "DOCK",
-        "VAN"
+        "CHECK",
+        "IT",
+        "HAD"
       ],
-      "doubleLetter": "K",
-      "doubleWord": 1,
-      "score": 42,
-      "unused": [
-        "O"
-      ]
+      "doubleLetter": "C",
+      "doubleWord": 0,
+      "score": 53,
+      "unused": []
     }
   },
   {
     "id": 6,
-    "tiles": "JACKQUIZME",
+    "tiles": "MATCHTOKID",
     "lengths": [
-      4,
-      4,
-      2
+      5,
+      2,
+      3
     ],
-    "trap": "J is worth 8, so doubling J and making JACK the double word feels automatic. QUIZ holds the Q. Doubling Q and making QUIZ the double word scores more.",
-    "fillCount": 2,
+    "trap": "MATCH looks like the long word to keep, with TO and KID beside it. THICK uses the K. Doubling K and making THICK the double word scores more than MATCH.",
+    "fillCount": 8,
     "ideal": {
       "words": [
-        "JACK",
-        "QUIZ",
-        "ME"
+        "THICK",
+        "AM",
+        "DOT"
       ],
-      "doubleLetter": "Q",
-      "doubleWord": 1,
-      "score": 85,
+      "doubleLetter": "K",
+      "doubleWord": 0,
+      "score": 46,
       "unused": []
     }
   },
   {
     "id": 7,
-    "tiles": "QUEENBOXIS",
+    "tiles": "AMLOTSHOCK",
     "lengths": [
-      5,
+      2,
       3,
-      2
+      5
     ],
-    "trap": "X is worth 8, so doubling X and making BOX the double word is the instinct. The fill is QUEEN, BOX, and IS. Doubling Q and making QUEEN the double word scores more.",
-    "fillCount": 1,
+    "trap": "LOCKS looks like the natural five-letter word, with AM and HOT beside it. SHOCK keeps the K on that row. Doubling K and making SHOCK the double word beats LOCKS.",
+    "fillCount": 4,
     "ideal": {
       "words": [
-        "QUEEN",
-        "BOX",
-        "IS"
+        "AM",
+        "LOT",
+        "SHOCK"
       ],
-      "doubleLetter": "Q",
-      "doubleWord": 0,
-      "score": 62,
+      "doubleLetter": "K",
+      "doubleWord": 2,
+      "score": 45,
       "unused": []
     }
   },
   {
     "id": 8,
-    "tiles": "JACKBOXRUN",
+    "tiles": "JAILMYBACK",
     "lengths": [
       4,
-      3,
-      3
+      2,
+      4
     ],
-    "trap": "X is worth 8, so doubling X and making BOX the double word looks best. Doubling J and making JACK the double word scores more. A JUNK line looks clever and still falls short.",
-    "fillCount": 8,
+    "trap": "JAIL and BACK look like the two solid words, with MY between them. JACK and MAIL use the J and the L more tightly. Doubling J and making JACK the double word beats JAIL.",
+    "fillCount": 4,
     "ideal": {
       "words": [
         "JACK",
-        "BOX",
-        "RUN"
+        "BY",
+        "MAIL"
       ],
       "doubleLetter": "J",
       "doubleWord": 0,
-      "score": 65,
+      "score": 63,
       "unused": []
     }
   },
   {
     "id": 9,
-    "tiles": "FOXBOXJUMP",
+    "tiles": "JOINATBACK",
     "lengths": [
-      3,
-      3,
+      4,
+      2,
       4
     ],
-    "trap": "JUMP is the longest word, so making JUMP the double word feels right. X sits in both FOX and BOX. Doubling X and making FOX the double word scores more than doubling JUMP.",
-    "fillCount": 2,
+    "trap": "JOIN and BACK look like the two solid words, with AT between them. JACK and BOAT spend the letters better. Doubling J and making JACK the double word beats JOIN.",
+    "fillCount": 4,
     "ideal": {
       "words": [
-        "FOX",
-        "BOX",
-        "JUMP"
+        "JACK",
+        "IN",
+        "BOAT"
       ],
-      "doubleLetter": "X",
+      "doubleLetter": "J",
       "doubleWord": 0,
-      "score": 77,
+      "score": 58,
       "unused": []
     }
   },
   {
     "id": 10,
-    "tiles": "QUICKJAMBE",
+    "tiles": "EXITJAROAK",
     "lengths": [
-      5,
+      4,
       3,
-      2
+      3
     ],
-    "trap": "J is worth 8, so doubling J on JAM looks like the power play. The fill is QUICK, JAM, and BE. Doubling Q and making QUICK the double word scores more.",
-    "fillCount": 1,
+    "trap": "EXIT, JAR, and OAK look like a tidy split, and X is the flashy tile. JOKE, TAX, and AIR score more. Doubling J and making JOKE the double word beats the EXIT line.",
+    "fillCount": 4,
     "ideal": {
       "words": [
-        "QUICK",
-        "JAM",
-        "BE"
+        "JOKE",
+        "TAX",
+        "AIR"
       ],
-      "doubleLetter": "Q",
+      "doubleLetter": "J",
       "doubleWord": 0,
-      "score": 76,
+      "score": 59,
       "unused": []
     }
   }
