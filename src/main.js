@@ -152,9 +152,7 @@ function slotMarkup(row, col) {
   const id = state.rows[row][col];
   const dw = row === state.doubleWord ? " is-dw" : "";
   if (id === null) {
-    return `<div class="slot${dw}" data-slot="${row}-${col}" aria-label="${row === state.doubleWord ? "Double word blank" : "Blank"} ${row + 1}.${col + 1}">
-      ${row === state.doubleWord ? `<span class="premium">2×</span>` : ""}
-    </div>`;
+    return `<div class="slot${dw}" data-slot="${row}-${col}" aria-label="${row === state.doubleWord ? "Double word blank" : "Blank"} ${row + 1}.${col + 1}"></div>`;
   }
   return `<div class="slot filled${dw}" data-slot="${row}-${col}">${tileMarkup(tileById(id))}</div>`;
 }
@@ -190,12 +188,10 @@ function dropdownWords() {
     .map((i) => {
       const active = i === state.doubleWord ? " active" : "";
       const letters = rowLetters()[i];
-      const blanks = letters
-        .map((ch) => `<span class="pick-slot is-dw">${ch || "2×"}</span>`)
-        .join("");
+      const word = letters.some(Boolean) ? letters.map((ch) => ch || "·").join("") : "Empty";
       return `<button type="button" class="${active}" data-dw="${i}">
-        <span class="pick-row">${blanks}</span>
-        <span class="pick-copy">Word ${i + 1}</span>
+        <span class="pick-copy">Word ${i + 1} · ${word}</span>
+        ${i === state.doubleWord ? `<span class="pick-dw">2×</span>` : ""}
       </button>`;
     })
     .join("");
@@ -208,35 +204,35 @@ function renderHome() {
       <div class="stage">
         <div class="scene scene-drag">
           <div class="demo-board">
-            <div class="demo-row"><span class="demo-slot"><b class="drop d1">U</b></span><span class="demo-slot"><b class="drop d2">N</b></span></div>
-            <div class="demo-row"><span class="demo-slot"><b class="drop d3">T</b></span><span class="demo-slot"><b class="drop d4">I</b></span><span class="demo-slot"><b class="drop d5">E</b></span></div>
-            <div class="demo-row is-dw"><span class="demo-slot dw"><b class="drop d6">J</b></span><span class="demo-slot dw"><b class="drop d7">A</b></span><span class="demo-slot dw"><b class="drop d8">Z</b></span><span class="demo-slot dw"><b class="drop d9">Z</b></span></div>
+            <div class="demo-row"><span class="demo-slot"><b class="drop d1">M</b></span><span class="demo-slot"><b class="drop d2">E</b></span></div>
+            <div class="demo-row"><span class="demo-slot"><b class="drop d3">K</b></span><span class="demo-slot"><b class="drop d4">I</b></span><span class="demo-slot"><b class="drop d5">T</b></span></div>
+            <div class="demo-row is-dw"><span class="demo-slot"><b class="drop d6">D</b></span><span class="demo-slot"><b class="drop d7">A</b></span><span class="demo-slot"><b class="drop d8">D</b></span><span class="demo-slot"><b class="drop d9">D</b></span><span class="demo-slot"><b class="drop d10">Y</b></span><span class="demo-dw-score">2×</span></div>
           </div>
           <div class="demo-rack">
-            <span class="demo-tile">J</span>
-            <span class="demo-tile fade-u">U</span>
-            <span class="demo-tile fade-n">N</span>
-            <span class="demo-tile fade-t">T</span>
-            <span class="demo-tile">Q</span>
+            <span class="demo-tile">D</span>
+            <span class="demo-tile fade-u">M</span>
+            <span class="demo-tile fade-n">E</span>
+            <span class="demo-tile fade-t">K</span>
+            <span class="demo-tile">Y</span>
           </div>
-          <span class="demo-tile traveler" aria-hidden="true">U</span>
+          <span class="demo-tile traveler" aria-hidden="true">M</span>
         </div>
         <div class="scene scene-doubles">
           <div class="demo-board">
-            <div class="demo-row"><span class="demo-tile mini">U</span><span class="demo-tile mini">N</span></div>
-            <div class="demo-row"><span class="demo-tile mini">T</span><span class="demo-tile mini">I</span><span class="demo-tile mini">E</span></div>
-            <div class="demo-row mark-dw"><span class="demo-tile mini">J</span><span class="demo-tile mini">A</span><span class="demo-tile mini mark-dl">Z</span><span class="demo-tile mini mark-dl">Z</span></div>
+            <div class="demo-row"><span class="demo-tile mini">M</span><span class="demo-tile mini">E</span></div>
+            <div class="demo-row"><span class="demo-tile mini">K</span><span class="demo-tile mini">I</span><span class="demo-tile mini">T</span></div>
+            <div class="demo-row mark-dw"><span class="demo-tile mini mark-dl">D</span><span class="demo-tile mini">A</span><span class="demo-tile mini mark-dl">D</span><span class="demo-tile mini mark-dl">D</span><span class="demo-tile mini">Y</span><span class="demo-dw-score">2×</span></div>
           </div>
           <div class="demo-controls">
-            <span class="demo-tile mark-dl pulse-dl"><span class="stamp">2×</span>Z</span>
-            <span class="demo-dw pulse-dw"><i>2×</i><i>2×</i><i>2×</i><i>2×</i></span>
+            <span class="demo-tile mark-dl pulse-dl"><span class="stamp">2×</span>D</span>
+            <span class="demo-dw pulse-dw"><b>3</b><i>2×</i></span>
           </div>
         </div>
         <div class="scene scene-score">
           <div class="demo-submit">Submit</div>
           <div class="demo-compare">
-            <div class="demo-stat you"><span>You</span><strong class="count-you">103</strong></div>
-            <div class="demo-stat ideal"><span>Ideal</span><strong>103</strong></div>
+            <div class="demo-stat you"><span>You</span><strong class="count-you">45</strong></div>
+            <div class="demo-stat ideal"><span>Ideal</span><strong>45</strong></div>
           </div>
         </div>
       </div>
@@ -278,11 +274,11 @@ function renderPlay() {
             const flash = dw && state.flashDw ? " dw-flash" : "";
             return `
               <div class="row${dw ? " is-dw" : ""}${flash}">
-                <div class="row-label">${dw ? `<span class="dw-badge">2×</span>` : r + 1}</div>
+                <div class="row-label">${r + 1}</div>
                 <div class="slots">
                   ${row.map((_, c) => slotMarkup(r, c)).join("")}
                 </div>
-                <div class="row-score">${scored.rowScores[r]}</div>
+                <div class="row-score">${dw ? `<span class="dw-badge">2×</span>` : ""}<span>${scored.rowScores[r]}</span></div>
               </div>`;
           })
           .join("")}
@@ -298,9 +294,7 @@ function renderPlay() {
         <button class="double-btn" data-menu="dw" type="button" aria-label="Choose double word">
           <span class="dw-control">
             <span class="dw-num">${state.doubleWord + 1}</span>
-            ${state.rows[state.doubleWord]
-              .map(() => `<span class="dw-mini"><span>2×</span></span>`)
-              .join("")}
+            <span class="dw-once">2×</span>
           </span>
         </button>
       </div>
@@ -351,7 +345,7 @@ function renderScorecard() {
         ${r.words
           .map(
             (word, i) => `
-          <div class="word-line"><span>Word ${i + 1}${i === r.doubleWord ? " · double word" : ""}</span><span>${r.rowScores[i]}</span></div>
+          <div class="word-line"><span>Word ${i + 1}${i === r.doubleWord ? " · double word" : ""}</span><span>${i === r.doubleWord ? `<span class="dw-badge">2×</span> ` : ""}${r.rowScores[i]}</span></div>
           ${miniWord(r.letters[i], r.doubleLetter, i === r.doubleWord)}`,
           )
           .join("")}
@@ -364,7 +358,7 @@ function renderScorecard() {
         ${ideal.words
           .map(
             (word, i) => `
-          <div class="word-line"><span>Word ${i + 1}${i === ideal.doubleWord ? " · double word" : ""} · ${word}</span></div>
+          <div class="word-line"><span>Word ${i + 1}${i === ideal.doubleWord ? " · double word" : ""} · ${word}</span>${i === ideal.doubleWord ? `<span class="dw-badge">2×</span>` : ""}</div>
           ${miniWord(word.split(""), ideal.doubleLetter, i === ideal.doubleWord)}`,
           )
           .join("")}
