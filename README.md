@@ -1,6 +1,6 @@
 # Doubles
 
-A mobile-first prototype of a daily word game. Each puzzle gives you 10 letter tiles and three word blanks. Place tiles, choose a double letter and a double word, and chase the highest score.
+A mobile-first daily word game. The home screen shows a three-step animated explainer. Each puzzle gives you 10 letter tiles and three word blanks. Drag tiles into place, choose a double letter and a double word, and chase the highest score.
 
 ## Run
 
@@ -24,7 +24,7 @@ npm run verify
 
 ## Deploy
 
-Netlify deploys from `main`. The build command is `npm run build` and the publish directory is `dist`, as set in `netlify.toml`. Paper Board is the default screen style.
+Netlify deploys from `main`. The build command is `npm run build` and the publish directory is `dist`, as set in `netlify.toml`.
 
 ## Rules
 
@@ -37,9 +37,11 @@ Netlify deploys from `main`. The build command is `npm run build` and the publis
 - If a doubled letter sits in the double word, both apply.
 - The total is the sum of the three word scores.
 
-## Screen styles
+## Play
 
-The prototype includes four layouts in the same serious, bright range: **Paper Board** (default), **Tile Table**, **Daily Card**, and **Score Forward**.
+1. Drag tiles into the three words. Drag a placed tile back to the rack or onto another blank. Tap still works as a fallback.
+2. Choose the double letter and the double word. The blue tile with the 2× mark sets the letter. The pink row of 2× blanks sets the word. Matching tiles turn blue, and the double-word blanks turn pink.
+3. Submit and compare your score with the ideal.
 
 ## Assumptions
 
