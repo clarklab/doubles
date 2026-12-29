@@ -30,7 +30,7 @@ Netlify deploys from `main`. The build command is `npm run build` and the publis
 
 - Each puzzle has three words of length 2, 3, 4, or 5. Lengths can repeat. Across the 10 puzzles the length mixes change.
 - You always get exactly 10 tiles. Repeated letters are allowed. A tile can be used only once. Unused tiles are allowed when the three words do not need every letter.
-- Every submitted word must be in the ENABLE dictionary (2–5 letter words).
+- Every submitted word must be in the common-word dictionary (2–5 letter words).
 - Letter points use traditional Scrabble values.
 - The double letter doubles every tile of that letter, wherever those tiles are placed.
 - The double word doubles that word's score after letter doubles.
@@ -40,11 +40,12 @@ Netlify deploys from `main`. The build command is `npm run build` and the publis
 ## Play
 
 1. Drag tiles into the three words. Drag a placed tile back to the rack or onto another blank. Tap still works as a fallback.
-2. Choose the double letter and the double word. The blue tile with the 2× mark sets the letter. The pink row of 2× blanks sets the word. Matching tiles turn blue, and the double-word blanks turn pink.
+2. Choose the double letter and the double word with the two buttons above the blanks. The double word shows one pink 2× next to that word's score. Matching tiles turn blue, and the double-word row is washed pink.
 3. Submit and compare your score with the ideal.
 
 ## Assumptions
 
-- Dictionary: public-domain ENABLE, filtered to 2–5 letters.
+- Dictionary: common everyday words of 2–5 letters, kept in `public/words.txt`. Obscure ENABLE entries are left out so ideals and ordinary plays stay readable.
+- Ideal scores are recomputed by `npm run verify` from `scripts/puzzles-src.mjs`.
 - No streaks or accounts.
 - Today's puzzle cycles through the 10 handcrafted boards by local date.

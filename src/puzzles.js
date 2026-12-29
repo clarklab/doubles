@@ -2,231 +2,223 @@
 export const PUZZLES = [
   {
     "id": 1,
-    "tiles": "JAZZQUINTE",
+    "tiles": "CATCHTOKID",
     "lengths": [
+      5,
       2,
-      3,
-      4
+      3
     ],
-    "trap": "QUIZ looks like the money word, and doubling its Z on that row feels automatic. Both Z tiles belong in JAZZ, with Z as the double letter and JAZZ as the double word.",
+    "trap": "CATCH looks like the long word to keep, with TO and KID beside it. CHICK uses both C tiles. Doubling C and making CHICK the double word scores more than CATCH.",
     "fillCount": 8,
     "ideal": {
       "words": [
-        "UN",
-        "TIE",
-        "JAZZ"
+        "CHICK",
+        "AT",
+        "DOT"
       ],
-      "doubleLetter": "Z",
-      "doubleWord": 2,
-      "score": 103,
-      "unused": [
-        "Q"
-      ]
+      "doubleLetter": "C",
+      "doubleWord": 0,
+      "score": 50,
+      "unused": []
     }
   },
   {
     "id": 2,
-    "tiles": "QZJZAAEEIT",
-    "lengths": [
-      2,
-      4,
-      3
-    ],
-    "trap": "The Q is the flashiest tile, so QUIZ or QAT with a doubled Q on the double-word row is the instinct. JAZZ uses both Z tiles and scores more.",
-    "fillCount": 4,
-    "ideal": {
-      "words": [
-        "AE",
-        "JAZZ",
-        "TIE"
-      ],
-      "doubleLetter": "Z",
-      "doubleWord": 1,
-      "score": 103,
-      "unused": [
-        "Q"
-      ]
-    }
-  },
-  {
-    "id": 3,
-    "tiles": "JOAZOHAJJI",
+    "tiles": "AMKIDTEDDY",
     "lengths": [
       2,
       3,
       5
     ],
-    "trap": "Z in AZO looks like the letter to double. HAJJI holds two J tiles, and doubling J on that five-letter row beats the Z line by a wide margin.",
-    "fillCount": 2,
+    "trap": "TEDDY is the obvious five-letter word, with AM and KID beside it. DADDY puts two D tiles on that row. Doubling D and making DADDY the double word beats TEDDY.",
+    "fillCount": 4,
     "ideal": {
       "words": [
-        "JO",
-        "AZO",
-        "HAJJI"
+        "ME",
+        "KIT",
+        "DADDY"
       ],
-      "doubleLetter": "J",
+      "doubleLetter": "D",
       "doubleWord": 2,
-      "score": 105,
+      "score": 45,
+      "unused": []
+    }
+  },
+  {
+    "id": 3,
+    "tiles": "AMSHOCKOLD",
+    "lengths": [
+      2,
+      5,
+      3
+    ],
+    "trap": "LOCKS looks like the natural five-letter word. SHOCK keeps the K on the middle row. Doubling K and making SHOCK the double word scores more than a LOCKS line.",
+    "fillCount": 4,
+    "ideal": {
+      "words": [
+        "AM",
+        "SHOCK",
+        "OLD"
+      ],
+      "doubleLetter": "K",
+      "doubleWord": 1,
+      "score": 46,
       "unused": []
     }
   },
   {
     "id": 4,
-    "tiles": "JJQQUUESTA",
+    "tiles": "BYTEKIDHED",
     "lengths": [
+      4,
       3,
-      2,
-      4
+      2
     ],
-    "trap": "Two Q tiles look stronger than two J tiles, so doubling Q and putting QAT on the double-word row is the obvious play. JUJU doubles both J tiles and wins.",
-    "fillCount": 1,
+    "trap": "BYTE uses the Y and looks like the word to keep. DEBT and KEY score more, and one D can stay unused. Doubling K and making KEY the double word wins.",
+    "fillCount": 11,
     "ideal": {
       "words": [
-        "QAT",
-        "ES",
-        "JUJU"
+        "DEBT",
+        "KEY",
+        "HI"
       ],
-      "doubleLetter": "J",
-      "doubleWord": 2,
-      "score": 82,
+      "doubleLetter": "K",
+      "doubleWord": 1,
+      "score": 42,
       "unused": [
-        "Q"
+        "D"
       ]
     }
   },
   {
     "id": 5,
-    "tiles": "XXXQZAETIN",
+    "tiles": "CATCHHEKID",
     "lengths": [
-      4,
-      3,
-      2
+      5,
+      2,
+      3
     ],
-    "trap": "Z is worth 10, so doubling Z on ZAX looks best. The rack has three X tiles. Doubling every X beats doubling Z.",
-    "fillCount": 1,
+    "trap": "CATCH looks like the long word to keep, with HE and KID beside it. CHECK uses both C tiles. Doubling C and making CHECK the double word scores more than CATCH.",
+    "fillCount": 3,
     "ideal": {
       "words": [
-        "NEXT",
-        "ZAX",
-        "XI"
+        "CHECK",
+        "IT",
+        "HAD"
       ],
-      "doubleLetter": "X",
-      "doubleWord": 1,
-      "score": 90,
-      "unused": [
-        "Q"
-      ]
+      "doubleLetter": "C",
+      "doubleWord": 0,
+      "score": 53,
+      "unused": []
     }
   },
   {
     "id": 6,
-    "tiles": "BUZZEQUIPS",
+    "tiles": "MATCHTOKID",
     "lengths": [
-      3,
-      4,
+      5,
+      2,
       3
     ],
-    "trap": "ZEBU or ZIP spends a Z on a side word and leaves a weaker double word. Both Z tiles belong in BUZZ, with Z doubled and BUZZ as the double word.",
-    "fillCount": 4,
+    "trap": "MATCH looks like the long word to keep, with TO and KID beside it. THICK uses the K. Doubling K and making THICK the double word scores more than MATCH.",
+    "fillCount": 8,
     "ideal": {
       "words": [
-        "PIE",
-        "BUZZ",
-        "SUQ"
+        "THICK",
+        "AM",
+        "DOT"
       ],
-      "doubleLetter": "Z",
-      "doubleWord": 1,
-      "score": 105,
+      "doubleLetter": "K",
+      "doubleWord": 0,
+      "score": 46,
       "unused": []
     }
   },
   {
     "id": 7,
-    "tiles": "QATSUQZINE",
+    "tiles": "AMLOTSHOCK",
     "lengths": [
+      2,
       3,
-      3,
-      4
+      5
     ],
-    "trap": "QAT and SUQ both spend a Q, which feels like using the rack's power. Saving U for QUIZ, doubling Q, and making QUIZ the double word scores more.",
-    "fillCount": 6,
+    "trap": "LOCKS looks like the natural five-letter word, with AM and HOT beside it. SHOCK keeps the K on that row. Doubling K and making SHOCK the double word beats LOCKS.",
+    "fillCount": 4,
     "ideal": {
       "words": [
-        "QAT",
-        "SEN",
-        "QUIZ"
+        "AM",
+        "LOT",
+        "SHOCK"
       ],
-      "doubleLetter": "Q",
+      "doubleLetter": "K",
       "doubleWord": 2,
-      "score": 89,
+      "score": 45,
       "unused": []
     }
   },
   {
     "id": 8,
-    "tiles": "PRIZEQZAXO",
+    "tiles": "JAILMYBACK",
     "lengths": [
       4,
       2,
-      3
+      4
     ],
-    "trap": "PREZ uses one Z and looks tidy. RAZZ uses both Z tiles, and that double-word row beats the PREZ line.",
-    "fillCount": 12,
+    "trap": "JAIL and BACK look like the two solid words, with MY between them. JACK and MAIL use the J and the L more tightly. Doubling J and making JACK the double word beats JAIL.",
+    "fillCount": 4,
     "ideal": {
       "words": [
-        "RAZZ",
-        "EX",
-        "POI"
+        "JACK",
+        "BY",
+        "MAIL"
       ],
-      "doubleLetter": "Z",
+      "doubleLetter": "J",
       "doubleWord": 0,
-      "score": 98,
-      "unused": [
-        "Q"
-      ]
+      "score": 63,
+      "unused": []
     }
   },
   {
     "id": 9,
-    "tiles": "EEEZZATINS",
+    "tiles": "JOINATBACK",
     "lengths": [
-      5,
+      4,
       2,
-      3
+      4
     ],
-    "trap": "Three E tiles tempt a long E-heavy word such as ZETAS or NAZIS. ZAZEN puts both Z tiles on the five-letter double word and scores more.",
-    "fillCount": 15,
+    "trap": "JOIN and BACK look like the two solid words, with AT between them. JACK and BOAT spend the letters better. Doubling J and making JACK the double word beats JOIN.",
+    "fillCount": 4,
     "ideal": {
       "words": [
-        "ZAZEN",
-        "ET",
-        "SEI"
+        "JACK",
+        "IN",
+        "BOAT"
       ],
-      "doubleLetter": "Z",
+      "doubleLetter": "J",
       "doubleWord": 0,
-      "score": 91,
+      "score": 58,
       "unused": []
     }
   },
   {
     "id": 10,
-    "tiles": "AXBOXJACKY",
+    "tiles": "EXITJAROAK",
     "lengths": [
-      5,
+      4,
       3,
-      2
+      3
     ],
-    "trap": "J is the highest tile, so doubling J on JACKY is the stacked instinct. Doubling both X tiles on BOX and AX, while JACKY is the double word, matches that score and shows why the doubled letter does not have to sit on the double-word row.",
-    "fillCount": 1,
+    "trap": "EXIT, JAR, and OAK look like a tidy split, and X is the flashy tile. JOKE, TAX, and AIR score more. Doubling J and making JOKE the double word beats the EXIT line.",
+    "fillCount": 4,
     "ideal": {
       "words": [
-        "JACKY",
-        "BOX",
-        "AX"
+        "JOKE",
+        "TAX",
+        "AIR"
       ],
-      "doubleLetter": "X",
+      "doubleLetter": "J",
       "doubleWord": 0,
-      "score": 79,
+      "score": 59,
       "unused": []
     }
   }
