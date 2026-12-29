@@ -22,6 +22,10 @@ Recompute and verify the ideal solutions:
 npm run verify
 ```
 
+## Deploy
+
+Netlify deploys from `main`. The build command is `npm run build` and the publish directory is `dist`, as set in `netlify.toml`. Paper Board is the default screen style.
+
 ## Rules
 
 - Each puzzle has three words of length 2, 3, 4, or 5. Lengths can repeat. Across the 10 puzzles the length mixes change.
