@@ -40,7 +40,7 @@ Netlify deploys from `main`. The build command is `npm run build` and the publis
 ## Play
 
 1. Drag tiles into the three words. Drag a placed tile back to the rack or onto another blank. Tap still works as a fallback.
-2. Choose the double letter and the double word. The blue tile with the 2× mark sets the letter. The double word shows one pink 2× next to that word's score. Matching tiles turn blue, and the double-word row is washed pink.
+2. Choose the double letter and the double word with the two buttons above the blanks. The double word shows one pink 2× next to that word's score. Matching tiles turn blue, and the double-word row is washed pink.
 3. Submit and compare your score with the ideal.
 
 ## Assumptions

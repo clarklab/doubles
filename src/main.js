@@ -267,6 +267,16 @@ function renderPlay() {
           <div class="live-score" data-score aria-live="polite">${scored.total}</div>
         </div>
       </div>
+      <div class="doubles">
+        <button class="double-btn dl-btn" data-menu="dl" type="button" aria-label="Choose double letter">
+          <span class="double-kicker">Double letter</span>
+          <span class="double-value">${state.doubleLetter} · 2×</span>
+        </button>
+        <button class="double-btn dw-btn" data-menu="dw" type="button" aria-label="Choose double word">
+          <span class="double-kicker">Double word</span>
+          <span class="double-value">Word ${state.doubleWord + 1} · 2×</span>
+        </button>
+      </div>
       <section class="board">
         ${state.rows
           .map((row, r) => {
@@ -283,21 +293,6 @@ function renderPlay() {
           })
           .join("")}
       </section>
-      <div class="doubles">
-        <button class="double-btn" data-menu="dl" type="button" aria-label="Choose double letter">
-          <span class="tile dl-control is-dl">
-            <span class="stamp">2×</span>
-            <span class="letter">${state.doubleLetter}</span>
-            <span class="pts">${VALUES[state.doubleLetter] * 2}</span>
-          </span>
-        </button>
-        <button class="double-btn" data-menu="dw" type="button" aria-label="Choose double word">
-          <span class="dw-control">
-            <span class="dw-num">${state.doubleWord + 1}</span>
-            <span class="dw-once">2×</span>
-          </span>
-        </button>
-      </div>
       <p class="notice">${state.message}</p>
       <div class="rack" data-rack>${rackMarkup()}</div>
       <div class="play-actions">
