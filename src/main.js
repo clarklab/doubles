@@ -16,7 +16,7 @@ const state = {
   rows: [],
   selectedTileId: null,
   doubleLetter: null,
-  doubleWord: 0,
+  doubleWord: null,
   openMenu: null,
   message: "",
   result: null,
@@ -47,8 +47,8 @@ function startPuzzle(index) {
   state.tiles = p.tiles.split("").map((letter, id) => ({ id, letter }));
   state.rows = p.lengths.map((len) => Array(len).fill(null));
   state.selectedTileId = null;
-  state.doubleLetter = uniqueLetters(state.tiles)[0];
-  state.doubleWord = 0;
+  state.doubleLetter = null;
+  state.doubleWord = null;
   state.openMenu = null;
   state.message = "";
   state.result = null;
@@ -268,13 +268,13 @@ function renderPlay() {
         </div>
       </div>
       <div class="doubles">
-        <button class="double-btn dl-btn" data-menu="dl" type="button" aria-label="Choose double letter">
+        <button class="double-btn dl-btn${state.doubleLetter ? "" : " is-unset"}" data-menu="dl" type="button" aria-label="${state.doubleLetter ? `Double letter ${state.doubleLetter}` : "Double letter not chosen"}">
           <span class="double-kicker">Double letter</span>
-          <span class="double-value">${state.doubleLetter} · 2×</span>
+          <span class="double-value">${state.doubleLetter ? `${state.doubleLetter} · 2×` : "Not chosen"}</span>
         </button>
-        <button class="double-btn dw-btn" data-menu="dw" type="button" aria-label="Choose double word">
+        <button class="double-btn dw-btn${state.doubleWord === null ? " is-unset" : ""}" data-menu="dw" type="button" aria-label="${state.doubleWord === null ? "Double word not chosen" : `Double word ${state.doubleWord + 1}`}">
           <span class="double-kicker">Double word</span>
-          <span class="double-value">Word ${state.doubleWord + 1} · 2×</span>
+          <span class="double-value">${state.doubleWord === null ? "Not chosen" : `Word ${state.doubleWord + 1} · 2×`}</span>
         </button>
       </div>
       <section class="board">
@@ -406,6 +406,11 @@ function submit() {
   const letters = rowLetters();
   if (letters.some((row) => row.some((ch) => !ch))) {
     state.message = "Fill every blank.";
+    render();
+    return;
+  }
+  if (!state.doubleLetter || state.doubleWord === null) {
+    state.message = "Choose a double letter and a double word.";
     render();
     return;
   }
@@ -600,11 +605,13 @@ function onClick(event) {
   } else if (t.dataset.dl) {
     state.doubleLetter = t.dataset.dl;
     state.openMenu = null;
+    state.message = "";
     state.flashDl = true;
     render({ animateTiles: true });
   } else if (t.dataset.dw !== undefined) {
     state.doubleWord = Number(t.dataset.dw);
     state.openMenu = null;
+    state.message = "";
     state.flashDw = true;
     render({ animateTiles: true });
   }
