@@ -198,8 +198,6 @@ function snapshot(root) {
     tiles,
     cards: [...root.querySelectorAll("[data-card]")].map((el) => ({ el, status: el.dataset.status, double: el.classList.contains("is-double") })),
     counts: [...root.querySelectorAll("[data-count]")].map((el) => ({ el, shown: Number(el.textContent), value: Number(el.dataset.value) })),
-    picked: root.querySelector("[data-dl][aria-pressed=true]")?.dataset.dl,
-    picking: Boolean(root.querySelector(".picker")),
   };
 }
 
@@ -262,11 +260,6 @@ export function updateBoard(root, change, { drop } = {}) {
     }
   });
 
-  if (after.picking && !before.picking) {
-    root.querySelectorAll(".chip").forEach((el, i) => {
-      el.animate({ transform: ["translateY(16px) scale(.7)", "none"], opacity: [0, 1] }, { duration: 460, delay: i * 24, easing: SOFT_SPRING, fill: "backwards" });
-    });
-  } else if (after.picked && after.picked !== before.picked) pop(root.querySelector("[data-dl][aria-pressed=true]"), 1.3);
 }
 
 /* ---------- Arriving on a screen ---------- */

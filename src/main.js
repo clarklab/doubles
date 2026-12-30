@@ -1,16 +1,20 @@
 import { mountGuide } from "./guide.js";
-import { dayNumber, nextHint, parseDictionary, scoreRows, starsFor, VALUES } from "./engine.js";
+import { afterHints, closestAnswer, dayNumber, parseDictionary, scoreRows, starsFor, VALUES } from "./engine.js";
 import { dateLabel, roundsFor, timeToMidnight, weekOf } from "./daily.js";
 import { boardOf, finishDay, hasSeenGuide, isFinished, markGuideSeen, orderFor, resultOf, saveRound, streakOn } from "./storage.js";
 import { diceMarkup, flatDie, preloadDice, rollDice, teaseDie } from "./dice.js";
 import { face, wakeWordmark, watchPointer, wordmark } from "./brand.js";
+import { icon } from "./icons.js";
 import { morph, parse } from "./morph.js";
 import { confetti, enterScreen, landStars, leapFlame, slam, stampDay, updateBoard } from "./motion.js";
+import { drawShareCard } from "./sharecard.js";
+import { closeSheet, isSheetOpen, openSheet, updateSheet } from "./sheet.js";
 import { solve } from "./solver.js";
-import { letterPanel, letterPicker, rackMarkup, staticTile, wordCard } from "./view.js";
+import { letterGrid, letterPanel, rackMarkup, staticTile, wordCard } from "./view.js";
 
 const app = document.getElementById("app");
 const help = document.getElementById("help");
+const sheet = document.getElementById("sheet");
 const SITE = "https://doubles.superfun.games";
 
 // Screens: home, roll, play, result (one round) and card (all three).
@@ -26,8 +30,8 @@ const state = {
   cursor: null, // the blank the player tapped, as { row, col }
   doubleLetter: null,
   doubleWord: null,
-  tab: "letters", // the bottom panel: "letters" or "double"
-  hints: 0,
+  hints: [], // the hints bought this round: "letter", "word" and "spots"
+  answer: null, // the best answer the hints point to
   note: "", // what the last hint did
   best: null, // the top answers for this round
   showBest: false, // the scorecard toggle
@@ -69,7 +73,7 @@ function readBoard() {
     ready: spelled && hasLetter && hasWord,
     step: !spelled ? 0 : !hasLetter ? 1 : !hasWord ? 2 : 3,
     rowScores,
-    total: total * round().times,
+    total: afterHints(total * round().times, state.hints.length),
   };
 }
 
@@ -82,10 +86,10 @@ function loadRound() {
     cursor: null,
     doubleLetter: board?.doubleLetter ?? null,
     doubleWord: board?.doubleWord ?? null,
-    hints: board?.hints ?? 0,
+    hints: Array.isArray(board?.hints) ? board.hints : [],
+    answer: board?.answer ?? null,
     best: solve(puzzle, state.dict).best,
   });
-  showUsefulTab();
 }
 
 /* ---------- Moving tiles ---------- */
@@ -108,18 +112,12 @@ function nextBlank() {
   return null;
 }
 
-/** Letters while spelling, the double-letter picker once both words are good. */
-function showUsefulTab() {
-  state.tab = readBoard().spelled ? "double" : "letters";
-}
-
 function placeTile(tileId, row, col) {
   const from = findPlacement(tileId);
   if (from) state.rows[from.row][from.col] = state.rows[row][col];
   state.rows[row][col] = tileId;
   const after = state.rows[row].indexOf(null, col);
   state.cursor = after === -1 ? null : { row, col: after };
-  showUsefulTab();
 }
 
 function returnTile(tileId) {
@@ -127,7 +125,6 @@ function returnTile(tileId) {
   if (!at) return;
   state.rows[at.row][at.col] = null;
   state.cursor = at;
-  showUsefulTab();
 }
 
 function tapTile(tileId) {
@@ -149,45 +146,87 @@ function shuffleTiles() {
   render();
 }
 
-function useHint() {
-  const letters = letterRows();
-  let note = "";
-  const hint = nextHint(letters, state.doubleLetter, state.doubleWord, state.best);
-  if (!hint) return;
-  if (hint.type === "tile") {
-    const candidates = state.tiles.filter((tile) => tile.letter === hint.letter);
-    const inRack = candidates.find((tile) => !findPlacement(tile.id));
-    const misplaced = candidates.find((tile) => {
-      const at = findPlacement(tile.id);
-      return at && hint.answer.words[at.row][at.col] !== hint.letter;
-    });
-    placeTile((inRack ?? misplaced).id, hint.row, hint.col);
-    note = `Hint: we put ${hint.letter} in the right place.`;
-  } else if (hint.type === "letter") {
-    state.doubleLetter = hint.letter;
-    state.tab = "double";
-    note = `Hint: ${hint.letter} is the best letter to double.`;
-  } else {
-    state.doubleWord = hint.row;
-    note = `Hint: ${letters[hint.row].join("")} is the best word to double.`;
-  }
-  state.hints += 1;
-  render({ note });
+/** Send every tile back to the rack. Doubles and hints stay as they are. */
+function resetTiles() {
+  state.rows = state.rows.map((row) => row.map(() => null));
+  state.cursor = null;
+  render();
+}
+
+/* ---------- Pop-ups ---------- */
+
+const HINTS = {
+  letter: { icon: "letter", name: "Pick my double letter", done: () => `${state.answer.doubleLetter} is the best letter to double` },
+  word: { icon: "word", name: "Pick my double word", done: () => `The ${["top", "bottom"][state.answer.doubleWord]} word is the best to double` },
+  spots: { icon: "place", name: "Show where it goes", done: () => "The blue spots are for your double letter" },
+};
+
+const SHEETS = {
+  letters() {
+    const board = readBoard();
+    const letters = [...new Set(board.spelled ? board.letters.flat() : round().tiles)].sort((a, b) => VALUES[b] - VALUES[a] || a.localeCompare(b));
+    return {
+      title: "Double a letter",
+      body: `<p class="sheet-text">Pick one. Every tile with that letter scores double.</p>
+        ${letterGrid(letters, state.doubleLetter)}
+        <p class="sheet-note">Change your doubles any time.</p>`,
+    };
+  },
+  hints() {
+    return {
+      title: "Need a hint?",
+      body: `<p class="sheet-text">Each one takes 10% off this round's score. Once you use it, there's no going back.</p>
+        <div class="hint-list">${Object.entries(HINTS)
+          .map(([key, hint]) => {
+            const used = state.hints.includes(key);
+            return `<button type="button" class="hint-row${used ? " is-used" : ""}" data-buy="${key}" data-key="buy-${key}" ${used ? "disabled" : ""}>
+              <span class="hint-icon">${icon(used ? "check" : hint.icon)}</span>
+              <span class="hint-name">${used ? hint.done() : hint.name}</span>
+              <b>−10%</b>
+            </button>`;
+          })
+          .join("")}</div>`,
+    };
+  },
+  share() {
+    const { url, canSend } = shared;
+    const action = (name, symbol, label) => `<button type="button" data-share-by="${name}" data-key="by-${name}">${icon(symbol)}<span>${label}</span></button>`;
+    return {
+      title: "Share your scorecard",
+      body: `<div class="share-preview">${url ? `<img src="${url}" alt="Your scorecard: ${shareText().replaceAll("\n", ", ")}" />` : `<span class="share-wait"></span>`}</div>
+        <button type="button" class="primary big" data-share-by="${canSend ? "send" : "image"}" data-key="by-main" ${url ? "" : "disabled"}>${icon(canSend ? "share" : "copy")}<span>${canSend ? "Share" : "Copy picture"}</span></button>
+        <div class="share-actions">${canSend ? action("image", "copy", "Copy picture") : ""}${action("save", "download", "Save picture")}${action("text", "text", "Copy as text")}</div>`,
+    };
+  },
+};
+
+/** Buy a hint. All three point to the same best answer, chosen when the first one is bought. */
+function buyHint(key) {
+  if (state.hints.includes(key)) return;
+  state.answer ??= closestAnswer(letterRows(), state.doubleLetter, state.doubleWord, state.best);
+  state.hints = [...state.hints, key];
+  if (key === "letter") state.doubleLetter = state.answer.doubleLetter;
+  if (key === "word") state.doubleWord = state.answer.doubleWord;
+  buzz(20);
+  closeSheet();
+  render({ note: `${HINTS[key].done()}.` });
+}
+
+/** The blanks in a row that the double letter fills in the answer, once that hint is bought. */
+function hintSpots(row) {
+  if (!state.hints.includes("spots")) return [];
+  return [...state.answer.words[row]].flatMap((letter, col) => (letter === state.answer.doubleLetter ? [col] : []));
 }
 
 /* ---------- Screens ---------- */
 
-const STAR = "M12 1.8l3.1 6.5 7.1.9-5.2 4.9 1.3 7.1L12 17.8l-6.3 3.4L7 14.1 1.8 9.2l7.1-.9z";
-
 function starRow(stars, isNew = false) {
-  return `<span class="stars${isNew ? " is-new" : ""}" role="img" aria-label="${stars} of 3 stars">${[1, 2, 3]
-    .map((n) => `<svg viewBox="0 0 24 24" class="${n <= stars ? "on" : ""}" style="--i:${n}"><path d="${STAR}"/></svg>`)
-    .join("")}</span>`;
+  return `<span class="stars${isNew ? " is-new" : ""}" role="img" aria-label="${stars} of 3 stars">${[1, 2, 3].map((n) => icon("star", n <= stars ? "on" : "", `--i:${n}`)).join("")}</span>`;
 }
 
 const flatDice = (lengths) => `<span class="flat-dice">${flatDie(lengths?.[0], "one")}${flatDie(lengths?.[1], "two")}</span>`;
 
-const FLAME = `<svg class="flame" viewBox="0 0 24 28" aria-hidden="true"><path class="flame-out" d="M12.6 0C13.4 5.6 22 9 22 17.4 22 23.600 17.600 28 12 28S2 23.600 2 17.600C2 13.200 4.600 10.400 6 7.600 7 9.200 7.800 10.200 9 11 10 7.600 9.800 3.600 12.600 0Z"/><path class="flame-in" d="M12.400 13C13 16 17 17.600 17 21.600 17 24.400 14.800 26.400 12 26.400S7 24.400 7 21.800C7 19.200 8.800 18 9.600 16.200 10.400 17 10.800 17.200 11.200 17.400 11.600 16 11.600 14.600 12.400 13Z"/></svg>`;
+const FLAME = icon("fire", "flame");
 
 function streakCard() {
   const streak = streakOn(state.day);
@@ -196,7 +235,7 @@ function streakCard() {
     <ol class="week" aria-label="This week">${weekOf(state.day)
       .map((day, i) => {
         const done = isFinished(day);
-        return `<li class="${done ? "done" : ""}${day === state.day ? " is-today" : ""}"${day === state.day ? ' aria-current="date"' : ""}><span aria-hidden="true">${"MTWTFSS"[i]}</span><i aria-label="${dateLabel(day)}${done ? ", finished" : ""}">${done ? "✓" : ""}</i></li>`;
+        return `<li class="${done ? "done" : ""}${day === state.day ? " is-today" : ""}"${day === state.day ? ' aria-current="date"' : ""}><span aria-hidden="true">${"MTWTFSS"[i]}</span><i aria-label="${dateLabel(day)}${done ? ", finished" : ""}">${done ? icon("check") : ""}</i></li>`;
       })
       .join("")}</ol>
   </section>`;
@@ -210,7 +249,7 @@ function renderHome() {
   return `
     <header class="masthead">
       <h1 class="brand" tabindex="-1" aria-label="Doubles">${wordmark()}</h1>
-      <p>${done === 3 ? "All done for today!" : "Roll the dice. Spell two words."}</p>
+      <p>${done === 3 ? "All done for today!" : "Two words. Infinite possibilities."}</p>
     </header>
     <ol class="today" aria-label="Today's rounds">${state.order
       .map((index, turn) => {
@@ -227,16 +266,20 @@ function renderHome() {
     ${done === 3 ? countdown() : `<button class="link" data-help type="button">How to play</button>`}`;
 }
 
-const gameBar = (title) => `<header class="bar">
-  <button class="icon" data-home data-key="home" type="button" aria-label="Back to home">←</button>
-  ${title}
-  <button class="icon" data-help data-key="help" type="button" aria-label="How to play">?</button>
+/** The bar over every game screen. The logo's face reacts to play. */
+const gameBar = (mood) => `<header class="bar">
+  <button class="icon" data-home data-key="home" type="button" aria-label="Back to home">${icon("back")}</button>
+  ${mood ? `<span class="bar-mark">${face(mood)}</span>` : ""}
+  <button class="icon" data-help data-key="help" type="button" aria-label="How to play">${icon("help")}</button>
 </header>`;
+
+const roundLabel = () => `<h1 class="small-title" tabindex="-1">Round ${state.turn + 1} of 3</h1>`;
 
 function renderRoll() {
   const { lengths, times } = round();
   return `
-    ${gameBar(`<h1 tabindex="-1">Round ${state.turn + 1} of 3</h1>`)}
+    ${gameBar("happy")}
+    ${roundLabel()}
     <div class="roll" data-roll>
       <p class="shout" data-shout>Doubles!</p>
       ${diceMarkup(lengths)}
@@ -257,10 +300,9 @@ function coachText({ step, status, letters, wasted }) {
   if (state.note) return state.note;
   const bad = status.indexOf("bad");
   if (bad !== -1) return `${letters[bad].join("")} isn't in our list. Tap a letter to undo.`;
-  if (step === 0 && state.tab === "double") return "Pick a letter to double. You can change it later.";
   if (step === 0) return status.includes("good") ? "Good. Now spell the other word." : "Tap letters to spell two words.";
   if (wasted) return `${state.doubleLetter} isn't in your words. Pick another letter to double.`;
-  if (step === 1) return "Pick a letter to double.";
+  if (step === 1) return "Now choose a letter to double.";
   if (step === 2) return "Tap ×2 next to the word to double.";
   return "All set! You can still change anything.";
 }
@@ -271,14 +313,19 @@ function renderPlay() {
   const blank = nextBlank();
   const placed = new Set(state.rows.flat());
   const advice = coachText(board);
-  const pickable = [...new Set(board.spelled ? board.letters.flat() : puzzle.tiles)];
+  const cost = state.hints.length * 10;
   return `
-    ${gameBar(`<h1 tabindex="-1">Round ${state.turn + 1} of 3</h1>`)}
+    ${gameBar(coachMood(board))}
     <div class="play" style="--n:${Math.max(...puzzle.lengths)}">
       <div class="coach">
-        <span class="coach-face">${face(coachMood(board))}</span>
-        <p class="coach-copy" data-key="${advice}">${advice}</p>
-        <div class="total"><span class="${puzzle.times === 2 ? "is-bonus" : ""}">${puzzle.times === 2 ? "Doubles ×2" : "Score"}</span><strong data-total data-count data-value="${board.total}">${board.total}</strong></div>
+        <div class="coach-copy">
+          ${roundLabel()}
+          <p data-key="${advice}">${advice}</p>
+        </div>
+        <div class="total">
+          <span class="total-tags">${puzzle.times === 2 ? `<b class="bonus">Doubles ×2</b>` : ""}${cost ? `<b class="cost">−${cost}%</b>` : ""}${puzzle.times === 1 && !cost ? "Score" : ""}</span>
+          <strong data-total data-count data-value="${board.total}">${board.total}</strong>
+        </div>
       </div>
       ${state.rows
         .map((row, r) =>
@@ -291,23 +338,21 @@ function renderPlay() {
             isDoubleWord: state.doubleWord === r,
             nudgeDouble: board.step === 2,
             cursor: blank?.row === r ? blank.col : null,
+            spots: hintSpots(r),
           }),
         )
         .join("")}
       ${letterPanel({
-        tab: state.tab,
         doubleLetter: state.doubleLetter,
-        nudge: board.step === 1 && state.tab === "letters",
-        content:
-          state.tab === "double"
-            ? letterPicker(pickable.sort((a, b) => VALUES[b] - VALUES[a] || a.localeCompare(b)), state.doubleLetter)
-            : rackMarkup(state.tiles, placed, { doubleLetter: state.doubleLetter }),
+        nudge: board.step === 1,
+        content: rackMarkup(state.tiles, placed, { doubleLetter: state.doubleLetter }),
       })}
       <div class="tools">
-        <button type="button" data-hint data-key="hint" ${nextHint(board.letters, state.doubleLetter, state.doubleWord, state.best) ? "" : "disabled"}>Hint</button>
-        <button type="button" data-shuffle data-key="shuffle" ${state.tab === "double" ? "disabled" : ""}>Shuffle</button>
+        <button type="button" data-hint data-key="hint">${icon("hint")}Hint</button>
+        <button type="button" data-shuffle data-key="shuffle">${icon("shuffle")}Shuffle</button>
+        <button type="button" data-reset data-key="reset" ${placed.size > 1 || !placed.has(null) ? "" : "disabled"}>${icon("reset")}Reset</button>
       </div>
-      <button class="primary" data-submit data-key="submit" type="button" ${board.ready ? "" : "disabled"}>${["1 of 3: Spell two words", "2 of 3: Double a letter", "3 of 3: Double a word", `Lock in ${board.total} points`][board.step]}</button>
+      <button class="primary" ${board.step === 1 ? "data-pick" : "data-submit"} data-key="submit" type="button" ${board.ready || board.step === 1 ? "" : "disabled"}>${["1 of 3: Spell two words", "2 of 3: Double a letter", "3 of 3: Double a word", `Lock in ${board.total} points`][board.step]}</button>
     </div>`;
 }
 
@@ -324,16 +369,17 @@ function wordPair({ words, doubleLetter, doubleWord }, key) {
 
 function renderResult() {
   const played = result(roundIndex());
-  const { stars, score, best } = played;
+  const { stars, score, best, hints } = played;
   return `
-    ${gameBar(`<span class="bar-title">Round ${state.turn + 1} of 3</span>`)}
+    ${gameBar()}
     <section class="result">
       <div class="result-face">${face(["smile", "happy", "wow"][stars - 1])}</div>
       ${starRow(stars, true)}
       <h1 tabindex="-1">${["Nice work!", "So close!", "Perfect!"][stars - 1]}</h1>
       <p class="result-line"><strong data-count-in data-value="${score}">${score}</strong> points</p>
+      ${hints ? `<p class="result-cost"><b class="cost">−${hints * 10}%</b> for ${hints} hint${hints === 1 ? "" : "s"}</p>` : ""}
       ${wordPair(played, "round")}
-      <p class="soft">${stars === 3 ? "That's the best possible score." : `The best possible score was ${best}.`}</p>
+      <p class="soft">Round ${state.turn + 1} of 3. ${stars === 3 ? "That's the best possible score!" : `The best possible score was ${best}.`}</p>
     </section>
     <button class="primary big" data-next data-key="next" type="button">${turnsDone() === 3 ? "See my scorecard" : "Next round"}</button>`;
 }
@@ -348,7 +394,8 @@ function renderCard() {
   const which = state.showBest ? "best" : "mine";
   const tab = (name, label) => `<button type="button" data-show="${name}" data-key="show-${name}" aria-pressed="${which === name}">${label}</button>`;
   return `
-    ${gameBar(`<h1 tabindex="-1">${dateLabel(state.day)}</h1>`)}
+    ${gameBar("happy")}
+    <h1 class="small-title" tabindex="-1">${dateLabel(state.day)}</h1>
     <section class="card-total">
       <strong data-total data-count data-count-in data-value="${shown}">${shown}</strong>
       <span data-key="${which}">${state.showBest ? "best possible" : `out of ${best} points`}</span>
@@ -361,6 +408,7 @@ function renderCard() {
           <div class="score-top">
             ${flatDice(puzzle.lengths)}
             ${puzzle.times === 2 ? `<b class="bonus">Doubles ×2</b>` : ""}
+            ${!state.showBest && mineHere.hints ? `<b class="cost">−${mineHere.hints * 10}%</b>` : ""}
             ${starRow(state.showBest ? 3 : mineHere.stars)}
             <strong data-count data-value="${state.showBest ? mineHere.best : mineHere.score}">${state.showBest ? mineHere.best : mineHere.score}</strong>
           </div>
@@ -369,7 +417,7 @@ function renderCard() {
       })
       .join("")}</ol>
     <p class="card-streak">${FLAME}<span><strong>${streakOn(state.day)}</strong> day streak</span></p>
-    <button class="primary big" data-share data-key="share" type="button">Share my score</button>
+    <button class="primary big" data-share data-key="share" type="button">${icon("share")}<span>Share my scorecard</span></button>
     ${countdown()}`;
 }
 
@@ -386,23 +434,66 @@ function shareText() {
   ].join("\n");
 }
 
-async function share(button) {
-  const text = shareText();
+/** The picture for the share sheet, drawn when the sheet opens. */
+const shared = { blob: null, url: "", file: null, canSend: false };
+
+async function openShare() {
+  if (shared.url) URL.revokeObjectURL(shared.url);
+  const canSend = Boolean(navigator.share) && matchMedia("(pointer: coarse)").matches;
+  Object.assign(shared, { blob: null, url: "", file: null, canSend });
+  openSheet(SHEETS.share());
+  const played = state.rounds.map((_, index) => result(index));
   try {
-    // Phones get the share sheet. Computers copy.
-    if (navigator.share && matchMedia("(pointer: coarse)").matches) {
-      await navigator.share({ text });
+    shared.blob = await drawShareCard({
+      date: dateLabel(state.day),
+      score: sum(played, "score"),
+      best: sum(played, "best"),
+      rounds: state.rounds.map(({ lengths, times }, i) => ({ lengths, times, stars: played[i].stars, score: played[i].score })),
+      streak: streakOn(state.day),
+      hints: sum(played, "hints"),
+      site: SITE.replace("https://", ""),
+    });
+    shared.url = URL.createObjectURL(shared.blob);
+    shared.file = new File([shared.blob], "doubles.png", { type: "image/png" });
+    updateSheet(SHEETS.share());
+  } catch (error) {
+    console.error(error);
+    closeSheet();
+  }
+}
+
+async function shareBy(way, button) {
+  const label = button.querySelector("span");
+  const before = label.textContent;
+  let said = "";
+  try {
+    if (way === "send") {
+      const withPicture = { files: [shared.file], text: shareText() };
+      await navigator.share(navigator.canShare?.(withPicture) ? withPicture : { text: shareText() });
       return;
     }
-    await navigator.clipboard.writeText(text);
-    button.textContent = "Copied! Now paste it to a friend";
+    if (way === "image") {
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": shared.blob })]);
+      said = "Copied!";
+    } else if (way === "text") {
+      await navigator.clipboard.writeText(shareText());
+      said = "Copied!";
+    } else {
+      const link = document.createElement("a");
+      link.href = shared.url;
+      link.download = "doubles.png";
+      link.click();
+      said = "Saved!";
+    }
   } catch (error) {
-    if (error.name === "AbortError") return; // closed the share sheet
-    button.textContent = "Sharing didn't work here";
+    if (error.name === "AbortError") return; // closed the phone's share sheet
+    said = "Didn't work";
   }
+  buzz();
+  label.textContent = said;
   setTimeout(() => {
-    button.textContent = "Share my score";
-  }, 2500);
+    label.textContent = before;
+  }, 2000);
 }
 
 /** Roll, then show what came up. Matching dice get the full celebration. */
@@ -461,8 +552,8 @@ function render({ focus = null, drop = null, note = "" } = {}) {
     }
   }
   if (state.view === "play") {
-    const { rows, doubleLetter, doubleWord, hints } = state;
-    saveRound(state.day, roundIndex(), round().code, { board: { rows, doubleLetter, doubleWord, hints } });
+    const { rows, doubleLetter, doubleWord, hints, answer } = state;
+    saveRound(state.day, roundIndex(), round().code, { board: { rows, doubleLetter, doubleWord, hints, answer } });
   }
 
   // A tile that moved is a new element, so hand keyboard focus on to it.
@@ -477,6 +568,7 @@ function buzz(ms = 8) {
 
 function show(view, { focus = "h1" } = {}) {
   if (help.open) help.close();
+  if (sheet.open) sheet.close();
   state.view = view;
   render({ focus });
   scrollTo(0, 0);
@@ -536,7 +628,7 @@ function finishRound() {
       score: total,
       best: bestScore,
       stars: starsFor(total, bestScore),
-      hints: state.hints,
+      hints: state.hints.length,
       answer: best,
     },
   });
@@ -669,11 +761,15 @@ function onClick(event) {
   else if (dataset.go !== undefined) show("play");
   else if (dataset.submit !== undefined) finishRound();
   else if (dataset.next !== undefined) showGame();
-  else if (dataset.share !== undefined) share(el);
+  else if (dataset.share !== undefined) openShare();
+  else if (dataset.shareBy) shareBy(dataset.shareBy, el);
+  else if (dataset.pick !== undefined) openSheet(SHEETS.letters());
+  else if (dataset.buy) buyHint(dataset.buy);
   else if (dataset.show) {
     state.showBest = dataset.show === "best";
     render();
-  } else if (dataset.hint !== undefined) useHint();
+  } else if (dataset.hint !== undefined) openSheet(SHEETS.hints());
+  else if (dataset.reset !== undefined) resetTiles();
   else if (dataset.shuffle !== undefined) shuffleTiles();
   else if (dataset.tile !== undefined) tapTile(Number(dataset.tile)); // keyboard: pointer taps end in endDrag
   else if (dataset.slot) {
@@ -681,12 +777,11 @@ function onClick(event) {
     state.cursor = { row, col };
     render();
   } else if (dataset.dl) {
-    // Tapping the marked letter again unmarks it. Mid-spelling, go straight back to the rack.
+    // Tapping the marked letter again unmarks it.
     state.doubleLetter = state.doubleLetter === dataset.dl ? null : dataset.dl;
-    if (state.doubleLetter) showUsefulTab();
-    render();
-  } else if (dataset.tab) {
-    state.tab = dataset.tab;
+    buzz(14);
+    updateSheet(SHEETS.letters());
+    closeSheet();
     render();
   } else if (dataset.dw !== undefined) {
     const row = Number(dataset.dw);
@@ -698,7 +793,7 @@ function onClick(event) {
 
 /** On a computer, type letters straight into the blanks. */
 function onKeyDown(event) {
-  if (state.view !== "play" || help.open || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (state.view !== "play" || help.open || isSheetOpen() || event.ctrlKey || event.metaKey || event.altKey) return;
   if (/^[a-z]$/i.test(event.key)) {
     const letter = event.key.toUpperCase();
     const tile = state.tiles.find((t) => t.letter === letter && !findPlacement(t.id));
@@ -733,6 +828,7 @@ async function boot() {
   if (!response.ok) throw new Error(`Word list failed to load: ${response.status}`);
   state.dict = parseDictionary(await response.text());
   app.addEventListener("click", onClick);
+  sheet.addEventListener("click", onClick);
   app.addEventListener("pointerdown", onPointerDown);
   window.addEventListener("pointermove", onPointerMove, { passive: false });
   window.addEventListener("pointerup", (event) => endDrag(event, false));

@@ -33,25 +33,20 @@ export function starsFor(score, best) {
   return score >= best * 0.85 ? 2 : 1;
 }
 
-/**
- * The next single move toward whichever best answer is closest to the board.
- * `rows` holds letters, with "" for a blank. Returns null at the best score.
- */
-export function nextHint(rows, doubleLetter, doubleWord, best) {
+export const HINT_COST = 0.1;
+
+/** What is left after `hints` hints. Each takes 10% of the round's full score. */
+export function afterHints(score, hints) {
+  return Math.round(score * (1 - HINT_COST * hints));
+}
+
+/** The best answer that has most in common with the board. `rows` holds letters, with "" for a blank. */
+export function closestAnswer(rows, doubleLetter, doubleWord, best) {
   const matches = (answer) =>
     answer.words.reduce((n, word, r) => n + [...word].filter((letter, c) => rows[r][c] === letter).length, 0) * 10 +
     (answer.doubleLetter === doubleLetter ? 1 : 0) +
     (answer.doubleWord === doubleWord ? 1 : 0);
-  const answer = best.reduce((a, b) => (matches(b) > matches(a) ? b : a));
-  for (let row = 0; row < rows.length; row++) {
-    for (let col = 0; col < rows[row].length; col++) {
-      const letter = answer.words[row][col];
-      if (rows[row][col] !== letter) return { type: "tile", row, col, letter, answer };
-    }
-  }
-  if (answer.doubleLetter !== doubleLetter) return { type: "letter", letter: answer.doubleLetter };
-  if (answer.doubleWord !== doubleWord) return { type: "word", row: answer.doubleWord };
-  return null;
+  return best.reduce((a, b) => (matches(b) > matches(a) ? b : a));
 }
 
 /** The player's local date as a whole number of days, so day + 1 is always tomorrow. */
