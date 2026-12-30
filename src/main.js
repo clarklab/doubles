@@ -1,632 +1,460 @@
+import { mountGuide } from "./guide.js";
 import { PUZZLES } from "./puzzles.js";
-import {
-  letterCounts,
-  parseDictionary,
-  scoreRows,
-  todayPuzzleIndex,
-  uniqueLetters,
-  VALUES,
-} from "./engine.js";
+import { nextHint, parseDictionary, scoreRows, starsFor, todayPuzzleIndex, VALUES } from "./engine.js";
+import { animateFrom, capturePositions, letterPicker, prefersReducedMotion, rackMarkup, staticTile, wordCard } from "./view.js";
+
+const app = document.getElementById("app");
+const help = document.getElementById("help");
+const today = todayPuzzleIndex(PUZZLES.length);
 
 const state = {
   dict: null,
   view: "home",
-  puzzleIndex: todayPuzzleIndex(),
+  puzzleIndex: today,
   tiles: [],
-  rows: [],
-  selectedTileId: null,
+  rows: [], // tile ids, or null for a blank
+  cursor: null, // the blank the player tapped, as { row, col }
   doubleLetter: null,
   doubleWord: null,
-  openMenu: null,
-  message: "",
-  result: null,
-  lastScore: 0,
-  flashDl: false,
-  flashDw: false,
+  hints: 0,
+  showAnswer: false,
 };
+let stopGuide = null;
+let lastTotal = 0;
 
-const drag = {
-  active: false,
-  moved: false,
-  pointerId: null,
-  tileId: null,
-  startX: 0,
-  startY: 0,
-  ghost: null,
-  sourceEl: null,
-  ignoreClickUntil: 0,
-};
+const puzzle = () => PUZZLES[state.puzzleIndex];
+const tileById = (id) => state.tiles.find((tile) => tile.id === id);
+const letterRows = () => state.rows.map((row) => row.map((id) => (id === null ? "" : tileById(id).letter)));
 
-function puzzle() {
-  return PUZZLES[state.puzzleIndex];
+function wordStatus(letters) {
+  if (letters.some((letter) => !letter)) return "";
+  return state.dict.has(letters.join("")) ? "good" : "bad";
+}
+
+/** Everything the play screen needs to know, worked out from the board. */
+function readBoard() {
+  const letters = letterRows();
+  const status = letters.map(wordStatus);
+  const spelled = status.every((s) => s === "good");
+  const hasLetter = state.doubleLetter !== null;
+  const hasWord = state.doubleWord !== null;
+  return {
+    letters,
+    status,
+    spelled,
+    ready: spelled && hasLetter && hasWord,
+    step: !spelled ? 0 : !hasLetter ? 1 : !hasWord ? 2 : 3,
+    ...scoreRows(letters, state.doubleLetter, state.doubleWord),
+  };
 }
 
 function startPuzzle(index) {
   const p = PUZZLES[index];
-  state.puzzleIndex = index;
-  state.tiles = p.tiles.split("").map((letter, id) => ({ id, letter }));
-  state.rows = p.lengths.map((len) => Array(len).fill(null));
-  state.selectedTileId = null;
-  state.doubleLetter = null;
-  state.doubleWord = null;
-  state.openMenu = null;
-  state.message = "";
-  state.result = null;
-  state.view = "play";
-  state.lastScore = 0;
-  state.flashDl = false;
-  state.flashDw = false;
+  Object.assign(state, {
+    view: "play",
+    puzzleIndex: index,
+    tiles: [...p.tiles].map((letter, id) => ({ id, letter })),
+    rows: p.lengths.map((length) => Array(length).fill(null)),
+    cursor: null,
+    doubleLetter: null,
+    doubleWord: null,
+    hints: 0,
+    showAnswer: false,
+  });
+  lastTotal = 0;
   render();
 }
 
-function tileById(id) {
-  return state.tiles.find((t) => t.id === id);
-}
-
-function placedIds() {
-  return new Set(state.rows.flat().filter((id) => id !== null));
-}
+/* ---------- Moving tiles ---------- */
 
 function findPlacement(tileId) {
-  for (let r = 0; r < state.rows.length; r++) {
-    const c = state.rows[r].indexOf(tileId);
-    if (c !== -1) return { row: r, col: c };
+  for (let row = 0; row < state.rows.length; row++) {
+    const col = state.rows[row].indexOf(tileId);
+    if (col !== -1) return { row, col };
   }
   return null;
 }
 
-function rowLetters() {
-  return state.rows.map((row) => row.map((id) => (id === null ? "" : tileById(id).letter)));
+/** The blank the next tapped letter goes into. */
+function nextBlank() {
+  if (state.cursor && state.rows[state.cursor.row][state.cursor.col] === null) return state.cursor;
+  for (let row = 0; row < state.rows.length; row++) {
+    const col = state.rows[row].indexOf(null);
+    if (col !== -1) return { row, col };
+  }
+  return null;
 }
 
-function liveScore() {
-  return scoreRows(rowLetters(), state.doubleLetter, state.doubleWord);
-}
-
-function clearTile(tileId) {
-  const at = findPlacement(tileId);
-  if (at) state.rows[at.row][at.col] = null;
+function boardChanged() {
+  // A doubled letter that has left the finished words no longer means anything.
+  const { letters, spelled } = readBoard();
+  if (spelled && !letters.flat().includes(state.doubleLetter)) state.doubleLetter = null;
 }
 
 function placeTile(tileId, row, col) {
-  const occupant = state.rows[row][col];
   const from = findPlacement(tileId);
-  if (from && from.row === row && from.col === col) return;
-  clearTile(tileId);
-  if (occupant !== null && occupant !== tileId) {
-    if (from) state.rows[from.row][from.col] = occupant;
-    else state.rows[row][col] = null;
-  }
+  if (from) state.rows[from.row][from.col] = state.rows[row][col];
   state.rows[row][col] = tileId;
-  state.selectedTileId = null;
-  state.message = "";
+  const after = state.rows[row].indexOf(null, col);
+  state.cursor = after === -1 ? null : { row, col: after };
+  boardChanged();
 }
 
 function returnTile(tileId) {
-  clearTile(tileId);
-  state.selectedTileId = null;
-  state.message = "";
+  const at = findPlacement(tileId);
+  if (!at) return;
+  state.rows[at.row][at.col] = null;
+  state.cursor = at;
 }
 
-function capturePositions() {
-  const map = {};
-  for (const el of document.querySelectorAll("[data-tile]")) {
-    map[el.dataset.tile] = el.getBoundingClientRect();
+function tapTile(tileId) {
+  if (findPlacement(tileId)) returnTile(tileId);
+  else {
+    const blank = nextBlank();
+    if (!blank) return;
+    placeTile(tileId, blank.row, blank.col);
   }
-  return map;
+  render({ slide: true });
 }
 
-function animateFrom(prev) {
-  for (const el of document.querySelectorAll("[data-tile]")) {
-    const before = prev[el.dataset.tile];
-    if (!before) continue;
-    const after = el.getBoundingClientRect();
-    const dx = before.left - after.left;
-    const dy = before.top - after.top;
-    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
-    el.animate(
-      [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }],
-      { duration: 240, easing: "cubic-bezier(.2,.85,.25,1)" },
-    );
+function shuffleTiles() {
+  for (let i = state.tiles.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [state.tiles[i], state.tiles[j]] = [state.tiles[j], state.tiles[i]];
   }
+  render({ slide: true });
 }
 
-function tilePoints(letter) {
-  const base = VALUES[letter];
-  return letter === state.doubleLetter ? base * 2 : base;
+function clearBoard() {
+  state.rows = state.rows.map((row) => row.map(() => null));
+  state.cursor = null;
+  render({ slide: true });
 }
 
-function tileMarkup(tile, extra = "") {
-  const isDl = tile.letter === state.doubleLetter;
-  const dl = isDl ? " is-dl" : "";
-  const flash = state.flashDl && isDl ? " dl-flash" : "";
-  const selected = state.selectedTileId === tile.id ? " selected" : "";
-  return `<button type="button" class="tile${dl}${flash}${selected}${extra}" data-tile="${tile.id}" aria-label="${tile.letter}${isDl ? " double letter" : ""} ${tilePoints(tile.letter)}">
-    ${isDl ? `<span class="stamp">2×</span>` : ""}
-    <span class="letter">${tile.letter}</span>
-    <span class="pts">${tilePoints(tile.letter)}</span>
-  </button>`;
+function useHint() {
+  const letters = letterRows();
+  const hint = nextHint(letters, state.doubleLetter, state.doubleWord, puzzle().best);
+  if (!hint) return;
+  if (hint.type === "tile") {
+    const candidates = state.tiles.filter((tile) => tile.letter === hint.letter);
+    const inRack = candidates.find((tile) => !findPlacement(tile.id));
+    const misplaced = candidates.find((tile) => {
+      const at = findPlacement(tile.id);
+      return at && hint.answer.words[at.row][at.col] !== hint.letter;
+    });
+    placeTile((inRack ?? misplaced).id, hint.row, hint.col);
+  } else if (hint.type === "letter") state.doubleLetter = hint.letter;
+  else state.doubleWord = hint.row;
+  state.hints += 1;
+  render({ slide: true });
 }
 
-function slotMarkup(row, col) {
-  const id = state.rows[row][col];
-  const dw = row === state.doubleWord ? " is-dw" : "";
-  if (id === null) {
-    return `<div class="slot${dw}" data-slot="${row}-${col}" aria-label="${row === state.doubleWord ? "Double word blank" : "Blank"} ${row + 1}.${col + 1}"></div>`;
-  }
-  return `<div class="slot filled${dw}" data-slot="${row}-${col}">${tileMarkup(tileById(id))}</div>`;
-}
-
-function rackMarkup() {
-  const used = placedIds();
-  return state.tiles
-    .map((tile) => {
-      if (used.has(tile.id)) {
-        return `<div class="rack-slot empty" data-rack-slot="${tile.id}"></div>`;
-      }
-      return `<div class="rack-slot filled" data-rack-slot="${tile.id}">${tileMarkup(tile)}</div>`;
-    })
-    .join("");
-}
-
-function dropdownLetters() {
-  const counts = letterCounts(state.tiles);
-  return uniqueLetters(state.tiles)
-    .map((letter) => {
-      const active = letter === state.doubleLetter ? " active" : "";
-      const n = counts[letter] > 1 ? `×${counts[letter]}` : "";
-      return `<button type="button" class="${active}" data-dl="${letter}">
-        <span class="pick-tile is-dl"><span class="stamp">2×</span><span class="letter">${letter}</span><span class="pts">${VALUES[letter] * 2}</span></span>
-        <span class="pick-copy">${n ? `${n} tiles` : "1 tile"}</span>
-      </button>`;
-    })
-    .join("");
-}
-
-function dropdownWords() {
-  return [0, 1, 2]
-    .map((i) => {
-      const active = i === state.doubleWord ? " active" : "";
-      const letters = rowLetters()[i];
-      const word = letters.some(Boolean) ? letters.map((ch) => ch || "·").join("") : "Empty";
-      return `<button type="button" class="${active}" data-dw="${i}">
-        <span class="pick-copy">Word ${i + 1} · ${word}</span>
-        ${i === state.doubleWord ? `<span class="pick-dw">2×</span>` : ""}
-      </button>`;
-    })
-    .join("");
-}
+/* ---------- Screens ---------- */
 
 function renderHome() {
-  const today = todayPuzzleIndex();
   return `
-    <section class="explainer" aria-label="How to play">
-      <div class="stage">
-        <div class="scene scene-drag">
-          <div class="demo-board">
-            <div class="demo-row"><span class="demo-slot"><b class="drop d1">M</b></span><span class="demo-slot"><b class="drop d2">E</b></span></div>
-            <div class="demo-row"><span class="demo-slot"><b class="drop d3">K</b></span><span class="demo-slot"><b class="drop d4">I</b></span><span class="demo-slot"><b class="drop d5">T</b></span></div>
-            <div class="demo-row is-dw"><span class="demo-slot"><b class="drop d6">D</b></span><span class="demo-slot"><b class="drop d7">A</b></span><span class="demo-slot"><b class="drop d8">D</b></span><span class="demo-slot"><b class="drop d9">D</b></span><span class="demo-slot"><b class="drop d10">Y</b></span><span class="demo-dw-score">2×</span></div>
-          </div>
-          <div class="demo-rack">
-            <span class="demo-tile">D</span>
-            <span class="demo-tile fade-u">M</span>
-            <span class="demo-tile fade-n">E</span>
-            <span class="demo-tile fade-t">K</span>
-            <span class="demo-tile">Y</span>
-          </div>
-          <span class="demo-tile traveler" aria-hidden="true">M</span>
-        </div>
-        <div class="scene scene-doubles">
-          <div class="demo-board">
-            <div class="demo-row"><span class="demo-tile mini">M</span><span class="demo-tile mini">E</span></div>
-            <div class="demo-row"><span class="demo-tile mini">K</span><span class="demo-tile mini">I</span><span class="demo-tile mini">T</span></div>
-            <div class="demo-row mark-dw"><span class="demo-tile mini mark-dl">D</span><span class="demo-tile mini">A</span><span class="demo-tile mini mark-dl">D</span><span class="demo-tile mini mark-dl">D</span><span class="demo-tile mini">Y</span><span class="demo-dw-score">2×</span></div>
-          </div>
-          <div class="demo-controls">
-            <span class="demo-tile mark-dl pulse-dl"><span class="stamp">2×</span>D</span>
-            <span class="demo-dw pulse-dw"><b>3</b><i>2×</i></span>
-          </div>
-        </div>
-        <div class="scene scene-score">
-          <div class="demo-submit">Submit</div>
-          <div class="demo-compare">
-            <div class="demo-stat you"><span>You</span><strong class="count-you">45</strong></div>
-            <div class="demo-stat ideal"><span>Ideal</span><strong>45</strong></div>
-          </div>
-        </div>
-      </div>
-      <ol class="steps">
-        <li class="step s1"><span>1</span> Drag tiles into the three words</li>
-        <li class="step s2"><span>2</span> Choose the double letter and the double word</li>
-        <li class="step s3"><span>3</span> Submit and compare your score with the ideal</li>
-      </ol>
-    </section>
+    <header class="masthead">
+      <h1 class="brand" tabindex="-1">Doubles</h1>
+      <p>Two words. Two doubles. One big score.</p>
+    </header>
+    <section aria-label="How to play" data-guide></section>
     <button class="primary" data-play="${today}" type="button">Play today's puzzle</button>
-    <div class="puzzle-pick" aria-label="All puzzles">
-      ${PUZZLES.map(
-        (p, i) => `
-        <button class="pick${i === today ? " today" : ""}" data-play="${i}" type="button" aria-label="Puzzle ${p.id}${i === today ? ", today" : ""}">${p.id}</button>`,
-      ).join("")}
-    </div>
-  `;
+    <nav class="more" aria-label="All puzzles">
+      <h2>All puzzles</h2>
+      <div class="puzzle-pick">${PUZZLES.map(
+        (p, i) =>
+          `<button class="pick${i === today ? " today" : ""}" data-play="${i}" type="button" aria-label="Puzzle ${p.id}${i === today ? ", today" : ""}">${p.id}</button>`,
+      ).join("")}</div>
+    </nav>`;
+}
+
+function coachText({ step, status, letters }) {
+  const bad = status.indexOf("bad");
+  if (bad !== -1) return `${letters[bad].join("")} isn't in our word list. Tap a letter to take it back.`;
+  if (step === 0) return status.includes("good") ? "Good. Now spell the other word." : "Tap letters to spell two words.";
+  if (step === 1) return "Pick a letter to double.";
+  if (step === 2) return "Tap ×2 next to the word to double.";
+  return "All set. See your score, or keep tweaking.";
 }
 
 function renderPlay() {
   const p = puzzle();
-  const scored = liveScore();
+  const board = readBoard();
+  const blank = nextBlank();
+  const placed = new Set(state.rows.flat());
   return `
-    <div class="play">
-      <div class="play-head">
-        <div>
-          <p class="kicker">Puzzle ${p.id}</p>
-          <div class="play-meta">${p.lengths.join(" · ")} letters</div>
+    <header class="bar">
+      <button class="icon" data-home data-key="home" type="button" aria-label="Back to all puzzles">←</button>
+      <h1 tabindex="-1">Puzzle ${p.id}</h1>
+      <button class="icon" data-help data-key="help" type="button" aria-label="How to play">?</button>
+    </header>
+    <div class="play" style="--n:${Math.max(...p.lengths)}">
+      <div class="coach">
+        <div class="coach-copy">
+          <div class="progress" aria-hidden="true">${[0, 1, 2].map((i) => `<i class="${i < board.step ? "done" : i === board.step ? "now" : ""}"></i>`).join("")}</div>
+          <p>${coachText(board)}</p>
         </div>
-        <div class="score-wrap">
-          <div class="score-label">Score</div>
-          <div class="live-score" data-score aria-live="polite">${scored.total}</div>
-        </div>
+        <div class="total"><span>Score</span><strong data-total>${board.total}</strong></div>
       </div>
-      <div class="doubles">
-        <button class="double-btn dl-btn${state.doubleLetter ? "" : " is-unset"}" data-menu="dl" type="button" aria-label="${state.doubleLetter ? `Double letter ${state.doubleLetter}` : "Double letter not chosen"}">
-          <span class="double-kicker">Double letter</span>
-          <span class="double-value">${state.doubleLetter ? `${state.doubleLetter} · 2×` : "Not chosen"}</span>
-        </button>
-        <button class="double-btn dw-btn${state.doubleWord === null ? " is-unset" : ""}" data-menu="dw" type="button" aria-label="${state.doubleWord === null ? "Double word not chosen" : `Double word ${state.doubleWord + 1}`}">
-          <span class="double-kicker">Double word</span>
-          <span class="double-value">${state.doubleWord === null ? "Not chosen" : `Word ${state.doubleWord + 1} · 2×`}</span>
-        </button>
-      </div>
-      <section class="board">
-        ${state.rows
-          .map((row, r) => {
-            const dw = r === state.doubleWord;
-            const flash = dw && state.flashDw ? " dw-flash" : "";
-            return `
-              <div class="row${dw ? " is-dw" : ""}${flash}">
-                <div class="row-label">${r + 1}</div>
-                <div class="slots">
-                  ${row.map((_, c) => slotMarkup(r, c)).join("")}
-                </div>
-                <div class="row-score">${dw ? `<span class="dw-badge">2×</span>` : ""}<span>${scored.rowScores[r]}</span></div>
-              </div>`;
-          })
-          .join("")}
+      ${state.rows
+        .map((row, r) =>
+          wordCard({
+            row: r,
+            slots: row.map((id) => (id === null ? null : tileById(id))),
+            status: board.status[r],
+            score: board.rowScores[r],
+            doubleLetter: state.doubleLetter,
+            isDoubleWord: state.doubleWord === r,
+            canDouble: board.spelled,
+            nudgeDouble: board.step === 2,
+            cursor: blank?.row === r ? blank.col : null,
+          }),
+        )
+        .join("")}
+      <section class="panel" data-panel>
+        ${
+          board.spelled
+            ? `<h2>Double a letter</h2>
+               ${letterPicker([...new Set(board.letters.flat())].sort((a, b) => VALUES[b] - VALUES[a] || a.localeCompare(b)), state.doubleLetter)}
+               <p class="panel-note">Tap a letter in your words to change them.</p>`
+            : rackMarkup(state.tiles, placed, { doubleLetter: state.doubleLetter })
+        }
       </section>
-      <p class="notice">${state.message}</p>
-      <div class="rack" data-rack>${rackMarkup()}</div>
-      <div class="play-actions">
-        <button class="primary" data-submit type="button">Submit</button>
-        <button class="ghost" data-home type="button">Back to puzzles</button>
+      <div class="tools">
+        <button type="button" data-hint data-key="hint" ${nextHint(board.letters, state.doubleLetter, state.doubleWord, p.best) ? "" : "disabled"}>Hint</button>
+        <button type="button" data-shuffle data-key="shuffle" ${board.spelled ? "disabled" : ""}>Shuffle</button>
+        <button type="button" data-clear data-key="clear" ${placed.size > 1 || !placed.has(null) ? "" : "disabled"}>Clear</button>
       </div>
-    </div>
-    ${
-      state.openMenu
-        ? `<button class="backdrop" data-close-menu type="button" aria-label="Close menu"></button>
-           <div class="sheet" role="dialog" aria-label="${state.openMenu === "dl" ? "Double letter" : "Double word"}">
-             <h2>${state.openMenu === "dl" ? "Double letter" : "Double word"}</h2>
-             <div class="sheet-options">${state.openMenu === "dl" ? dropdownLetters() : dropdownWords()}</div>
-           </div>`
-        : ""
-    }
-  `;
+      <button class="primary" data-submit data-key="submit" type="button" ${board.ready ? "" : "disabled"}>See my score</button>
+    </div>`;
 }
 
-function miniWord(letters, doubleLetter, doubleWord = false) {
-  return `<div class="mini-row${doubleWord ? " is-dw" : ""}">${letters
-    .map((letter) => {
-      const isDl = letter === doubleLetter;
-      const pts = isDl ? VALUES[letter] * 2 : VALUES[letter];
-      return `<span class="mini-tile${isDl ? " is-dl" : ""}${doubleWord ? " is-dw" : ""}">${
-        isDl ? `<span class="stamp">2×</span>` : ""
-      }${letter}<span class="pts">${pts}</span></span>`;
-    })
+function answerRows(words, doubleLetter, doubleWord) {
+  const rows = words.map((word) => [...word]);
+  const { rowScores } = scoreRows(rows, doubleLetter, doubleWord);
+  return `<div class="answer">${rows
+    .map(
+      (letters, r) => `<div class="answer-row${r === doubleWord ? " is-double" : ""}">
+        <div class="answer-tiles" role="img" aria-label="${words[r]}${r === doubleWord ? ", doubled" : ""}">${letters.map((letter) => staticTile(letter, doubleLetter)).join("")}</div>
+        ${r === doubleWord ? `<span class="badge">×2</span>` : ""}
+        <strong>${rowScores[r]}</strong>
+      </div>`,
+    )
     .join("")}</div>`;
 }
 
-function renderScorecard() {
+function renderResult() {
   const p = puzzle();
-  const r = state.result;
-  const ideal = p.ideal;
+  const { letters, total } = readBoard();
+  const stars = starsFor(total, p.score);
+  const isBest = stars === 3;
+  const next = (state.puzzleIndex + 1) % PUZZLES.length;
   return `
-    <section class="scorecard">
-      <p class="kicker">Scorecard · Puzzle ${p.id}</p>
-      <div class="compare">
-        <div class="stat"><span class="kicker">Your score</span><strong>${r.score}</strong></div>
-        <div class="stat"><span class="kicker">Ideal score</span><strong>${ideal.score}</strong></div>
-      </div>
-      <div>
-        <h3>Your play</h3>
-        ${r.words
-          .map(
-            (word, i) => `
-          <div class="word-line"><span>Word ${i + 1}${i === r.doubleWord ? " · double word" : ""}</span><span>${i === r.doubleWord ? `<span class="dw-badge">2×</span> ` : ""}${r.rowScores[i]}</span></div>
-          ${miniWord(r.letters[i], r.doubleLetter, i === r.doubleWord)}`,
-          )
-          .join("")}
-        <p class="play-meta">Double letter: ${r.doubleLetter}. Double word: ${r.doubleWord + 1}. ${
-          r.unused.length ? `Unused: ${r.unused.join(" ")}.` : "All tiles used."
-        }</p>
-      </div>
-      <div>
-        <h3>Ideal solution</h3>
-        ${ideal.words
-          .map(
-            (word, i) => `
-          <div class="word-line"><span>Word ${i + 1}${i === ideal.doubleWord ? " · double word" : ""} · ${word}</span>${i === ideal.doubleWord ? `<span class="dw-badge">2×</span>` : ""}</div>
-          ${miniWord(word.split(""), ideal.doubleLetter, i === ideal.doubleWord)}`,
-          )
-          .join("")}
-        <p class="play-meta">Double letter: ${ideal.doubleLetter}. Double word: ${ideal.doubleWord + 1}. ${
-          ideal.unused.length ? `Unused: ${ideal.unused.join(" ")}.` : "All tiles used."
-        }</p>
-        <p class="trap">${p.trap}</p>
-      </div>
+    <header class="bar">
+      <button class="icon" data-home type="button" aria-label="Back to all puzzles">←</button>
+      <span class="bar-title">Puzzle ${p.id}</span>
+      <span class="icon-gap"></span>
+    </header>
+    <section class="result">
+      <div class="stars${state.showAnswer ? "" : " is-new"}" role="img" aria-label="${stars} of 3 stars">${[1, 2, 3]
+        .map((n) => `<svg viewBox="0 0 24 24" class="${n <= stars ? "on" : ""}" style="--i:${n}"><path d="M12 1.8l3.1 6.5 7.1.9-5.2 4.9 1.3 7.1L12 17.8l-6.3 3.4L7 14.1 1.8 9.2l7.1-.9z"/></svg>`)
+        .join("")}</div>
+      <h1 tabindex="-1">${["Good start!", "So close!", "Best possible score!"][stars - 1]}</h1>
+      <p class="result-line"><strong>${total}</strong> ${isBest ? "points" : `out of ${p.score} points`}</p>
+      ${state.hints ? `<p class="soft">${state.hints} hint${state.hints === 1 ? "" : "s"} used</p>` : ""}
     </section>
-    <button class="primary" data-replay type="button">Play again</button>
-    <button class="ghost" data-home type="button">Back to puzzles</button>
-  `;
+    <section class="reveal"><h2>Your words</h2>${answerRows(letters.map((row) => row.join("")), state.doubleLetter, state.doubleWord)}</section>
+    ${
+      isBest || state.showAnswer
+        ? `<section class="reveal" data-answer>${
+            isBest ? "" : `<h2 tabindex="-1">Best answer</h2>${answerRows(p.best[0].words, p.best[0].doubleLetter, p.best[0].doubleWord)}`
+          }<p class="tip">${p.tip}</p></section>`
+        : ""
+    }
+    <div class="result-actions">
+      ${isBest ? "" : `<button class="primary" data-improve type="button">Try to beat ${total}</button>`}
+      <button class="${isBest ? "primary" : "ghost"}" data-play="${next}" type="button">Next puzzle</button>
+      ${isBest || state.showAnswer ? "" : `<button class="link" data-reveal type="button">Show the best answer</button>`}
+    </div>`;
 }
 
-function render({ animateTiles = false } = {}) {
-  const prev = animateTiles ? capturePositions() : null;
-  const prevScore = state.lastScore;
-  const app = document.getElementById("app");
-  const body =
-    state.view === "home" ? renderHome() : state.view === "play" ? renderPlay() : renderScorecard();
-  app.innerHTML = `
-    <div class="shell">
-      <header class="topbar">
-        <div>
-          <p class="kicker">Daily puzzle</p>
-          <div class="brand">Doubles</div>
-        </div>
-      </header>
-      ${body}
-    </div>
-  `;
+function render({ slide = false, focus = null } = {}) {
+  const before = slide ? capturePositions(app) : null;
+  const focusedKey = document.activeElement?.dataset?.key;
+  stopGuide?.();
+  stopGuide = null;
+  const screen = { home: renderHome, play: renderPlay, result: renderResult }[state.view];
+  app.innerHTML = `<main class="shell view-${state.view}">${screen()}</main>`;
+
+  if (state.view === "home") stopGuide = mountGuide(app.querySelector("[data-guide]"));
   if (state.view === "play") {
-    const scored = liveScore();
-    const scoreEl = app.querySelector("[data-score]");
-    if (scoreEl && scored.total !== prevScore) {
-      scoreEl.classList.remove("pop");
-      void scoreEl.offsetWidth;
-      scoreEl.classList.add("pop");
+    if (before) animateFrom(app, before);
+    const totalEl = app.querySelector("[data-total]");
+    const total = Number(totalEl.textContent);
+    if (total > lastTotal && !prefersReducedMotion()) {
+      totalEl.animate([{ transform: "scale(1)" }, { transform: "scale(1.25)" }, { transform: "scale(1)" }], 340);
     }
-    state.lastScore = scored.total;
-    if (prev) animateFrom(prev);
-    const placed = [...document.querySelectorAll(".slot.filled .tile")];
-    if (placed.length) placed[placed.length - 1].classList.add("snap");
+    lastTotal = total;
   }
-  state.flashDl = false;
-  state.flashDw = false;
+  // The markup is replaced on every move, so put keyboard focus back where it was.
+  const target = focus ? app.querySelector(focus) : focusedKey && app.querySelector(`[data-key="${focusedKey}"]`);
+  target?.focus({ preventScroll: true });
 }
 
-function submit() {
-  const letters = rowLetters();
-  if (letters.some((row) => row.some((ch) => !ch))) {
-    state.message = "Fill every blank.";
-    render();
-    return;
-  }
-  if (!state.doubleLetter || state.doubleWord === null) {
-    state.message = "Choose a double letter and a double word.";
-    render();
-    return;
-  }
-  const words = letters.map((row) => row.join(""));
-  const bad = words.filter((word) => !state.dict.has(word));
-  if (bad.length) {
-    state.message = `Not in the dictionary: ${bad.join(", ")}.`;
-    render();
-    return;
-  }
-  const scored = liveScore();
-  const used = placedIds();
-  state.result = {
-    words,
-    letters,
-    score: scored.total,
-    rowScores: scored.rowScores,
-    doubleLetter: state.doubleLetter,
-    doubleWord: state.doubleWord,
-    unused: state.tiles.filter((t) => !used.has(t.id)).map((t) => t.letter),
-  };
-  state.view = "scorecard";
-  state.openMenu = null;
-  render();
+function goTo(view) {
+  state.view = view;
+  render({ focus: "h1" });
+  scrollTo(0, 0);
 }
 
-function onTapTile(tileId) {
-  const placed = findPlacement(tileId);
-  if (state.selectedTileId === tileId) {
-    if (placed) returnTile(tileId);
-    else state.selectedTileId = null;
-    render({ animateTiles: true });
-    return;
-  }
-  if (state.selectedTileId !== null && placed) {
-    const selectedAt = findPlacement(state.selectedTileId);
-    if (selectedAt) {
-      const a = state.selectedTileId;
-      state.rows[selectedAt.row][selectedAt.col] = tileId;
-      state.rows[placed.row][placed.col] = a;
-      state.selectedTileId = null;
-      render({ animateTiles: true });
-      return;
-    }
-    placeTile(state.selectedTileId, placed.row, placed.col);
-    render({ animateTiles: true });
-    return;
-  }
-  if (!placed && state.selectedTileId === null) {
-    state.selectedTileId = tileId;
-    render();
-    return;
-  }
-  if (placed && state.selectedTileId === null) {
-    state.selectedTileId = tileId;
-    render();
-    return;
-  }
-  state.selectedTileId = tileId;
-  render();
-}
+/* ---------- Drag ---------- */
 
-function onTapSlot(row, col) {
-  const current = state.rows[row][col];
-  if (state.selectedTileId === null) {
-    if (current !== null) {
-      state.selectedTileId = current;
-      render();
-    }
-    return;
-  }
-  placeTile(state.selectedTileId, row, col);
-  render({ animateTiles: true });
-}
+const drag = { pointerId: null, tileId: null, startX: 0, startY: 0, moved: false, ghost: null, source: null };
+let ignoreClicksUntil = 0;
 
 function dropTarget(x, y) {
   const el = document.elementFromPoint(x, y);
-  if (!el) return null;
-  const slot = el.closest("[data-slot]");
-  if (slot) {
-    const [row, col] = slot.dataset.slot.split("-").map(Number);
-    return { type: "slot", row, col, el: slot };
-  }
-  const rack = el.closest("[data-rack], [data-rack-slot]");
-  if (rack) return { type: "rack", el: rack };
-  return null;
+  return el?.closest("[data-slot]") ?? el?.closest("[data-panel]") ?? null;
 }
 
 function clearHot() {
-  document.querySelectorAll(".hot").forEach((el) => el.classList.remove("hot"));
-}
-
-function markHot(x, y) {
-  clearHot();
-  const target = dropTarget(x, y);
-  if (!target) return;
-  if (target.type === "slot") target.el.classList.add("hot");
-  else document.querySelector("[data-rack]")?.classList.add("hot");
-}
-
-function makeGhost(tile, x, y) {
-  const ghost = document.createElement("div");
-  ghost.className = `tile drag-ghost${tile.letter === state.doubleLetter ? " is-dl" : ""}`;
-  const isDl = tile.letter === state.doubleLetter;
-  ghost.innerHTML = `${isDl ? `<span class="stamp">2×</span>` : ""}<span class="letter">${tile.letter}</span><span class="pts">${isDl ? VALUES[tile.letter] * 2 : VALUES[tile.letter]}</span>`;
-  ghost.style.left = `${x}px`;
-  ghost.style.top = `${y}px`;
-  document.body.appendChild(ghost);
-  return ghost;
-}
-
-function endDragVisuals() {
-  drag.ghost?.remove();
-  drag.ghost = null;
-  drag.sourceEl?.classList.remove("lifted");
-  clearHot();
+  app.querySelectorAll(".hot").forEach((el) => el.classList.remove("hot"));
 }
 
 function onPointerDown(event) {
-  if (state.view !== "play" || state.openMenu) return;
-  const tileEl = event.target.closest("[data-tile]");
-  if (!tileEl) return;
-  drag.active = true;
-  drag.moved = false;
-  drag.pointerId = event.pointerId;
-  drag.tileId = Number(tileEl.dataset.tile);
-  drag.startX = event.clientX;
-  drag.startY = event.clientY;
-  drag.sourceEl = tileEl;
-  tileEl.setPointerCapture?.(event.pointerId);
+  if (state.view !== "play" || drag.pointerId !== null || event.button > 0) return;
+  const source = event.target.closest("[data-tile]");
+  if (!source) return;
+  Object.assign(drag, {
+    pointerId: event.pointerId,
+    tileId: Number(source.dataset.tile),
+    startX: event.clientX,
+    startY: event.clientY,
+    moved: false,
+    source,
+  });
 }
 
 function onPointerMove(event) {
-  if (!drag.active || event.pointerId !== drag.pointerId) return;
-  const dx = event.clientX - drag.startX;
-  const dy = event.clientY - drag.startY;
-  if (!drag.moved && Math.hypot(dx, dy) < 8) return;
+  if (event.pointerId !== drag.pointerId) return;
   if (!drag.moved) {
+    if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 8) return;
     drag.moved = true;
-    drag.sourceEl.classList.add("lifted");
-    drag.ghost = makeGhost(tileById(drag.tileId), event.clientX, event.clientY);
-    state.selectedTileId = null;
+    const { width, height } = drag.source.getBoundingClientRect();
+    drag.ghost = drag.source.cloneNode(true);
+    drag.ghost.removeAttribute("data-tile");
+    drag.ghost.classList.add("ghost-tile");
+    Object.assign(drag.ghost.style, { width: `${width}px`, height: `${height}px` });
+    document.body.append(drag.ghost);
+    drag.source.classList.add("lifted");
   }
   event.preventDefault();
   drag.ghost.style.left = `${event.clientX}px`;
   drag.ghost.style.top = `${event.clientY}px`;
-  markHot(event.clientX, event.clientY);
+  clearHot();
+  dropTarget(event.clientX, event.clientY)?.classList.add("hot");
 }
 
-function onPointerUp(event) {
-  if (!drag.active || event.pointerId !== drag.pointerId) return;
-  const tileId = drag.tileId;
-  const moved = drag.moved;
-  const x = event.clientX;
-  const y = event.clientY;
-  drag.active = false;
+function endDrag(event, cancelled) {
+  if (event.pointerId !== drag.pointerId) return;
+  const { tileId, moved } = drag;
   drag.pointerId = null;
+  drag.ghost?.remove();
+  drag.ghost = null;
+  drag.source.classList.remove("lifted");
+  clearHot();
+  if (cancelled) return;
+  // The browser may still send a click for this gesture. The tile has already been handled.
+  ignoreClicksUntil = performance.now() + 60;
   if (!moved) {
-    endDragVisuals();
-    onTapTile(tileId);
+    tapTile(tileId);
     return;
   }
-  const target = dropTarget(x, y);
-  endDragVisuals();
-  if (target?.type === "slot") placeTile(tileId, target.row, target.col);
-  else if (target?.type === "rack") returnTile(tileId);
-  drag.moved = false;
-  drag.ignoreClickUntil = Date.now() + 350;
-  render({ animateTiles: true });
+  const target = dropTarget(event.clientX, event.clientY);
+  if (!target) return;
+  if (target.dataset.slot) {
+    const [row, col] = target.dataset.slot.split("-").map(Number);
+    if (state.rows[row][col] !== tileId) placeTile(tileId, row, col);
+  } else returnTile(tileId);
+  render({ slide: true });
 }
 
+/* ---------- Input ---------- */
+
 function onClick(event) {
-  if (Date.now() < drag.ignoreClickUntil) return;
-  const t = event.target.closest("button, [data-slot]");
-  if (!t) return;
-  if (t.dataset.play !== undefined) startPuzzle(Number(t.dataset.play));
-  else if (t.dataset.home !== undefined) {
-    state.view = "home";
-    state.openMenu = null;
+  if (performance.now() < ignoreClicksUntil) return;
+  const el = event.target.closest("button");
+  if (!el || el.closest("[data-guide]")) return;
+  const { dataset } = el;
+  if (dataset.play !== undefined) {
+    startPuzzle(Number(dataset.play));
+    app.querySelector("h1").focus();
+    scrollTo(0, 0);
+  } else if (dataset.home !== undefined) goTo("home");
+  else if (dataset.help !== undefined) openHelp();
+  else if (dataset.submit !== undefined) goTo("result");
+  else if (dataset.improve !== undefined) goTo("play");
+  else if (dataset.reveal !== undefined) {
+    state.showAnswer = true;
+    render({ focus: "[data-answer] h2" });
+    app.querySelector("[data-answer]").scrollIntoView({ block: "nearest" });
+  } else if (dataset.hint !== undefined) useHint();
+  else if (dataset.shuffle !== undefined) shuffleTiles();
+  else if (dataset.clear !== undefined) clearBoard();
+  else if (dataset.tile !== undefined) tapTile(Number(dataset.tile)); // keyboard: pointer taps end in endDrag
+  else if (dataset.slot) {
+    const [row, col] = dataset.slot.split("-").map(Number);
+    state.cursor = { row, col };
     render();
-  } else if (t.dataset.replay !== undefined) startPuzzle(state.puzzleIndex);
-  else if (t.dataset.submit !== undefined) submit();
-  else if (t.dataset.slot && !event.target.closest("[data-tile]")) {
-    const [row, col] = t.dataset.slot.split("-").map(Number);
-    onTapSlot(row, col);
-  } else if (t.dataset.menu) {
-    state.openMenu = state.openMenu === t.dataset.menu ? null : t.dataset.menu;
+  } else if (dataset.dl) {
+    state.doubleLetter = dataset.dl;
     render();
-  } else if (t.dataset.closeMenu !== undefined) {
-    state.openMenu = null;
+  } else if (dataset.dw !== undefined) {
+    state.doubleWord = Number(dataset.dw);
     render();
-  } else if (t.dataset.dl) {
-    state.doubleLetter = t.dataset.dl;
-    state.openMenu = null;
-    state.message = "";
-    state.flashDl = true;
-    render({ animateTiles: true });
-  } else if (t.dataset.dw !== undefined) {
-    state.doubleWord = Number(t.dataset.dw);
-    state.openMenu = null;
-    state.message = "";
-    state.flashDw = true;
-    render({ animateTiles: true });
   }
+}
+
+/** On a computer, type letters straight into the blanks. */
+function onKeyDown(event) {
+  if (state.view !== "play" || help.open || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (/^[a-z]$/i.test(event.key)) {
+    const letter = event.key.toUpperCase();
+    const tile = state.tiles.find((t) => t.letter === letter && !findPlacement(t.id));
+    if (tile) tapTile(tile.id);
+  } else if (event.key === "Backspace") {
+    event.preventDefault();
+    const filled = state.rows.flatMap((row, r) => row.map((id, c) => ({ id, at: r * 10 + c }))).filter(({ id }) => id !== null);
+    const blank = nextBlank();
+    const limit = blank ? blank.row * 10 + blank.col : Infinity;
+    const last = filled.filter(({ at }) => at < limit).at(-1) ?? filled.at(-1);
+    if (last) tapTile(last.id);
+  }
+}
+
+function openHelp() {
+  const stop = mountGuide(help.querySelector("[data-guide]"));
+  help.addEventListener("close", stop, { once: true });
+  help.showModal();
 }
 
 async function boot() {
-  const res = await fetch("/words.txt");
-  state.dict = parseDictionary(await res.text());
-  const app = document.getElementById("app");
+  const response = await fetch("/words.txt");
+  if (!response.ok) throw new Error(`Word list failed to load: ${response.status}`);
+  state.dict = parseDictionary(await response.text());
   app.addEventListener("click", onClick);
   app.addEventListener("pointerdown", onPointerDown);
   window.addEventListener("pointermove", onPointerMove, { passive: false });
-  window.addEventListener("pointerup", onPointerUp);
-  window.addEventListener("pointercancel", onPointerUp);
+  window.addEventListener("pointerup", (event) => endDrag(event, false));
+  window.addEventListener("pointercancel", (event) => endDrag(event, true));
+  window.addEventListener("keydown", onKeyDown);
+  help.addEventListener("click", (event) => {
+    if (event.target === help) help.close();
+  });
   render();
 }
 
-boot();
+boot().catch((error) => {
+  console.error(error);
+  app.innerHTML = `<main class="shell"><h1 class="brand">Doubles</h1><p>The word list didn't load. Check your connection and refresh the page.</p></main>`;
+});

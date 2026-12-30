@@ -1,6 +1,6 @@
 # Doubles
 
-A mobile-first daily word game. The home screen shows a three-step animated explainer. Each puzzle gives you 10 letter tiles and three word blanks. Drag tiles into place, choose a double letter and a double word, and chase the highest score.
+A mobile-first daily word game. Each puzzle has two words to spell, 3 to 6 letters each. Tap letters into place, double one letter and one word, and chase the best score.
 
 ## Run
 
@@ -16,7 +16,7 @@ npm run build
 npm run preview
 ```
 
-Recompute and verify the ideal solutions:
+Check the puzzles, work out every best answer and rewrite `src/puzzles.js`:
 
 ```bash
 npm run verify
@@ -28,24 +28,28 @@ Netlify deploys from `main`. The build command is `npm run build` and the publis
 
 ## Rules
 
-- Each puzzle has three words of length 2, 3, 4, or 5. Lengths can repeat. Across the 10 puzzles the length mixes change.
-- You always get exactly 10 tiles. Repeated letters are allowed. A tile can be used only once. Unused tiles are allowed when the three words do not need every letter.
-- Every submitted word must be in the play dictionary (2–5 letter words).
-- Letter points use traditional Scrabble values.
-- The double letter doubles every tile of that letter, wherever those tiles are placed.
-- The double word doubles that word's score after letter doubles.
-- If a doubled letter sits in the double word, both apply.
-- The total is the sum of the three word scores.
+- Each puzzle has two words. Each word is 3 to 6 letters long.
+- You get exactly enough tiles for both words, plus one spare. A tile can be used once.
+- Both words must be in the word list.
+- Letters are worth their traditional Scrabble values.
+- The double letter doubles every tile of that letter. The double word then doubles that word's score. Both can apply to the same tile.
+- Your score is the sum of the two words. The best score earns 3 stars, 85% or more earns 2, anything else earns 1.
 
 ## Play
 
-1. Drag tiles into the three words. Drag a placed tile back to the rack or onto another blank. Tap still works as a fallback.
-2. A fresh puzzle starts with no double letter and no double word. Choose both with the two buttons above the blanks. Until then the score uses no doubles, and the buttons say nothing is chosen yet. The double word shows one pink 2× next to that word's score. Matching tiles turn blue, and the double-word row is washed pink.
-3. Submit and compare your score with the ideal. Submit refuses until every blank is filled and both doubles are chosen.
+The line at the top of the board always says what to do next.
 
-## Assumptions
+1. Tap letters to spell two words. Each letter goes into the outlined blank, and tapping a placed letter takes it back. Dragging works, and so does typing on a keyboard. Each word says straight away whether it counts.
+2. When both words are good, the rack turns into a letter picker. Pick one letter to double.
+3. Tap ×2 beside one word to double it, then tap "See my score".
 
-- Dictionary: ordinary 2–5 letter words from the earlier ENABLE list that also appear in SCOWL size 50, kept in `public/words.txt`. The previous common-word cut is kept, and ordinary missing words such as SMACK are restored. HO is left out. Obscure Scrabble-only entries stay out.
-- Ideal scores are recomputed by `npm run verify` from `scripts/puzzles-src.mjs`.
-- No streaks or accounts.
-- Today's puzzle cycles through the 10 handcrafted boards by local date.
+Hint makes one correct move toward the closest best answer. After scoring, you can go back to the same board to improve it, or reveal the best answer.
+
+The home screen and the ? button both show the same animated guide. It is drawn with the game's own board markup (`src/view.js`), can be paused, and stays still when the device asks for reduced motion.
+
+## Puzzles and word list
+
+- Puzzles are written in `scripts/puzzles-src.mjs`. `npm run verify` rejects any puzzle that breaks the length or tile rules, or that has fewer than 30 possible solutions.
+- `public/words.txt` holds ordinary 3 to 6 letter words. The 6-letter words are SCOWL size 50 words that also appear in a Scrabble-style list, with slurs left out. A few everyday modern words such as EMAIL and INBOX were added. Obscure Scrabble-only words stay out.
+- Today's puzzle cycles through the 10 boards by local date.
+- There are no accounts or streaks.
