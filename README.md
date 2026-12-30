@@ -34,7 +34,7 @@ Netlify deploys `main` to https://doubles.superfun.games. The build command is `
 - Everyone gets the same three rounds on the same date: one small, one medium and one large. Each player meets them in their own random order, picked once a day and kept.
 - The dice always land on the round's two word lengths. The tumble is random, the result is not.
 - Matching dice make a doubles round, worth double points. There are exactly two each week (Monday to Sunday), on different days, the same for everyone.
-- Each round is scored once and then locked, so scores compare fairly. Hints are allowed and are counted in the shared text.
+- Each round is scored once and then locked, so scores compare fairly. Three hints can be bought in any order: the best double letter, the best double word, and where the double letter goes. Each takes 10% off the round and can't be undone.
 - Finishing all three rounds keeps the streak going. The day changes at midnight where the player is.
 - The scorecard lists the rounds in the same order for everyone and switches between "My words" and "Best words".
 
@@ -54,6 +54,8 @@ Home is one step in the browser's history and the game is the next, so Back alwa
 
 - The logo is a yellow and a pink circle that overlap and share one grin, beside the name in Outfit Bold. `src/brand.js` draws both. On the board the same face smiles, cheers for a good word and frowns at one that isn't in the list.
 - Yellow is the brand colour. Blue always means the double letter and pink the double word.
+- Icons are Google Material Symbols, listed in `src/icons.js`.
+- `src/sheet.js` is the pop-up used for the double letter, hints and sharing. `src/sharecard.js` draws the picture people share.
 - `src/motion.js` holds the board animation. `updateBoard` compares the board before and after a change and animates the difference, for both the game and the guide. `src/morph.js` updates the page in place so transitions aren't cut off.
 - `src/dice3d.js` rolls the dice with real physics (cannon-es) and draws them with three.js. It loads in the background from the home screen. Without WebGL the game shows flat dice.
 - Small surprises: the face watches the pointer, dice jump when poked, finished words and stars throw sparks, and today is stamped on the week.

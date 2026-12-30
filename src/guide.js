@@ -1,7 +1,8 @@
 import { scoreRows } from "./engine.js";
+import { icon } from "./icons.js";
 import { morph, parse } from "./morph.js";
 import { prefersReducedMotion, updateBoard } from "./motion.js";
-import { letterPanel, letterPicker, rackMarkup, wordCard } from "./view.js";
+import { letterGrid, letterPanel, rackMarkup, wordCard } from "./view.js";
 
 const TILES = [..."TJAOCB"].map((letter, id) => ({ id, letter }));
 const ORDER = [..."CATJOB"].map((letter) => TILES.find((tile) => tile.letter === letter));
@@ -15,12 +16,13 @@ const STEPS = ["Tap letters to spell two words", "Pick one letter to double", "P
 const BEATS = [
   { step: 0, placed: 0, hold: 800 },
   ...ORDER.map((tile, i) => ({ step: 0, placed: i + 1, tap: `[data-tile="${tile.id}"]`, hold: i === 5 ? 700 : 180 })),
-  { step: 1, placed: 6, picking: true, hold: 1000 },
-  { step: 1, placed: 6, picking: true, letter: DOUBLE_LETTER, tap: `[data-dl="${DOUBLE_LETTER}"]`, hold: 1700 },
-  { step: 2, placed: 6, picking: true, letter: DOUBLE_LETTER, nudge: true, hold: 800 },
+  { step: 1, placed: 6, nudgeLetter: true, hold: 700 },
+  { step: 1, placed: 6, picking: true, tap: "[data-pick]", hold: 900 },
+  { step: 1, placed: 6, letter: DOUBLE_LETTER, tap: `[data-dl="${DOUBLE_LETTER}"]`, hold: 1700 },
+  { step: 2, placed: 6, letter: DOUBLE_LETTER, nudge: true, hold: 800 },
   // Double the wrong word first, then switch, to show that a double can be changed.
-  { step: 2, placed: 6, picking: true, letter: DOUBLE_LETTER, word: 0, tap: `[data-dw="0"]`, hold: 1300 },
-  { step: 2, placed: 6, picking: true, letter: DOUBLE_LETTER, word: DOUBLE_WORD, tap: `[data-dw="${DOUBLE_WORD}"]`, hold: 3000 },
+  { step: 2, placed: 6, letter: DOUBLE_LETTER, word: 0, tap: `[data-dw="0"]`, hold: 1300 },
+  { step: 2, placed: 6, letter: DOUBLE_LETTER, word: DOUBLE_WORD, tap: `[data-dw="${DOUBLE_WORD}"]`, hold: 3000 },
 ];
 const firstBeat = (step) => BEATS.findIndex((beat) => beat.step === step);
 const lastBeat = (step) => BEATS.findLastIndex((beat) => beat.step === step);
@@ -72,12 +74,11 @@ export function mountGuide(root) {
         )
         .join("") +
       letterPanel({
-        tab: beat.picking ? "double" : "letters",
         doubleLetter: beat.letter,
-        content: beat.picking
-          ? letterPicker(ORDER.map((tile) => tile.letter), beat.letter)
-          : rackMarkup(TILES, new Set(placed.map((tile) => tile.id))),
-      });
+        nudge: beat.nudgeLetter,
+        content: rackMarkup(TILES, new Set(placed.map((tile) => tile.id))),
+      }) +
+      (beat.picking ? `<div class="guide-sheet" data-key="sheet"><strong>Double a letter</strong>${letterGrid(ORDER.map((tile) => tile.letter), null)}</div>` : "");
     updateBoard(stage, () => {
       morph(board, parse(`<div data-guide-board>${html}</div>`));
       totalEl.textContent = totalEl.dataset.value = total;
@@ -124,7 +125,7 @@ export function mountGuide(root) {
 
   function setPlaying(next) {
     playing = next;
-    toggle.textContent = playing ? "❚❚" : "▶";
+    toggle.innerHTML = icon(playing ? "pause" : "play");
     toggle.setAttribute("aria-label", playing ? "Pause the guide" : "Play the guide");
     if (!playing) finger.classList.remove("is-on", "is-down");
     queueNext();
