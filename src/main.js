@@ -2,7 +2,7 @@ import { mountGuide } from "./guide.js";
 import { PUZZLES } from "./puzzles.js";
 import { nextHint, parseDictionary, scoreRows, starsFor, todayPuzzleIndex, VALUES } from "./engine.js";
 import { saveBoard, savedBoard, savedStars, saveStars } from "./storage.js";
-import { animateFrom, capturePositions, letterPicker, prefersReducedMotion, rackMarkup, staticTile, wordCard } from "./view.js";
+import { animateFrom, capturePositions, letterPanel, letterPicker, prefersReducedMotion, rackMarkup, staticTile, wordCard } from "./view.js";
 
 const app = document.getElementById("app");
 const help = document.getElementById("help");
@@ -17,6 +17,7 @@ const state = {
   cursor: null, // the blank the player tapped, as { row, col }
   doubleLetter: null,
   doubleWord: null,
+  tab: "letters", // the bottom panel: "letters" or "double"
   hints: 0,
   showAnswer: false,
 };
@@ -37,12 +38,16 @@ function readBoard() {
   const letters = letterRows();
   const status = letters.map(wordStatus);
   const spelled = status.every((s) => s === "good");
-  const hasLetter = state.doubleLetter !== null;
+  // A doubled letter left out of both finished words scores nothing, so ask for another.
+  const wasted = spelled && state.doubleLetter !== null && !letters.flat().includes(state.doubleLetter);
+  const hasLetter = state.doubleLetter !== null && !wasted;
   const hasWord = state.doubleWord !== null;
   return {
     letters,
     status,
     spelled,
+    wasted,
+    done: [spelled, hasLetter, hasWord],
     ready: spelled && hasLetter && hasWord,
     step: !spelled ? 0 : !hasLetter ? 1 : !hasWord ? 2 : 3,
     ...scoreRows(letters, state.doubleLetter, state.doubleWord),
@@ -62,6 +67,7 @@ function loadPuzzle(index) {
     hints: board?.hints ?? 0,
     showAnswer: false,
   });
+  showUsefulTab();
   lastTotal = 0;
 }
 
@@ -85,10 +91,9 @@ function nextBlank() {
   return null;
 }
 
-function boardChanged() {
-  // A doubled letter that has left the finished words no longer means anything.
-  const { letters, spelled } = readBoard();
-  if (spelled && !letters.flat().includes(state.doubleLetter)) state.doubleLetter = null;
+/** Letters while spelling, the double-letter picker once both words are good. */
+function showUsefulTab() {
+  state.tab = readBoard().spelled ? "double" : "letters";
 }
 
 function placeTile(tileId, row, col) {
@@ -97,7 +102,7 @@ function placeTile(tileId, row, col) {
   state.rows[row][col] = tileId;
   const after = state.rows[row].indexOf(null, col);
   state.cursor = after === -1 ? null : { row, col: after };
-  boardChanged();
+  showUsefulTab();
 }
 
 function returnTile(tileId) {
@@ -105,6 +110,7 @@ function returnTile(tileId) {
   if (!at) return;
   state.rows[at.row][at.col] = null;
   state.cursor = at;
+  showUsefulTab();
 }
 
 function tapTile(tileId) {
@@ -130,6 +136,7 @@ function clearBoard() {
   state.cursor = null;
   state.doubleLetter = null;
   state.doubleWord = null;
+  showUsefulTab();
   render({ slide: true });
 }
 
@@ -145,7 +152,10 @@ function useHint() {
       return at && hint.answer.words[at.row][at.col] !== hint.letter;
     });
     placeTile((inRack ?? misplaced).id, hint.row, hint.col);
-  } else if (hint.type === "letter") state.doubleLetter = hint.letter;
+  } else if (hint.type === "letter") {
+    state.doubleLetter = hint.letter;
+    state.tab = "double";
+  }
   else state.doubleWord = hint.row;
   state.hints += 1;
   render({ slide: true });
@@ -180,13 +190,15 @@ function renderHome() {
     </nav>`;
 }
 
-function coachText({ step, status, letters }) {
+function coachText({ step, status, letters, wasted }) {
   const bad = status.indexOf("bad");
   if (bad !== -1) return `${letters[bad].join("")} isn't in our word list. Tap a letter to take it back.`;
+  if (step === 0 && state.tab === "double") return "Pick a letter to double. You can change it later.";
   if (step === 0) return status.includes("good") ? "Good. Now spell the other word." : "Tap letters to spell two words.";
+  if (wasted) return `${state.doubleLetter} isn't in your words. Pick another letter to double.`;
   if (step === 1) return "Pick a letter to double.";
   if (step === 2) return "Tap ×2 next to the word to double.";
-  return "All set. See your score, or keep tweaking.";
+  return "All set. See your score, or change anything.";
 }
 
 function renderPlay() {
@@ -194,6 +206,7 @@ function renderPlay() {
   const board = readBoard();
   const blank = nextBlank();
   const placed = new Set(state.rows.flat());
+  const pickable = [...new Set(board.spelled ? board.letters.flat() : p.tiles)];
   return `
     <header class="bar">
       <button class="icon" data-home data-key="home" type="button" aria-label="Back to all puzzles">←</button>
@@ -203,7 +216,7 @@ function renderPlay() {
     <div class="play" style="--n:${Math.max(...p.lengths)}">
       <div class="coach">
         <div class="coach-copy">
-          <div class="progress" aria-hidden="true">${[0, 1, 2].map((i) => `<i class="${i < board.step ? "done" : i === board.step ? "now" : ""}"></i>`).join("")}</div>
+          <div class="progress" aria-hidden="true">${[0, 1, 2].map((i) => `<i class="${board.done[i] ? "done" : i === board.step ? "now" : ""}"></i>`).join("")}</div>
           <p>${coachText(board)}</p>
         </div>
         <div class="total"><span>Score</span><strong data-total>${board.total}</strong></div>
@@ -217,25 +230,24 @@ function renderPlay() {
             score: board.rowScores[r],
             doubleLetter: state.doubleLetter,
             isDoubleWord: state.doubleWord === r,
-            canDouble: board.spelled,
             nudgeDouble: board.step === 2,
             cursor: blank?.row === r ? blank.col : null,
           }),
         )
         .join("")}
-      <section class="panel" data-panel>
-        ${
-          board.spelled
-            ? `<h2>Double a letter</h2>
-               ${letterPicker([...new Set(board.letters.flat())].sort((a, b) => VALUES[b] - VALUES[a] || a.localeCompare(b)), state.doubleLetter)}
-               <p class="panel-note">Tap a letter in your words to change them.</p>`
-            : rackMarkup(state.tiles, placed, { doubleLetter: state.doubleLetter })
-        }
-      </section>
+      ${letterPanel({
+        tab: state.tab,
+        doubleLetter: state.doubleLetter,
+        nudge: board.step === 1 && state.tab === "letters",
+        content:
+          state.tab === "double"
+            ? letterPicker(pickable.sort((a, b) => VALUES[b] - VALUES[a] || a.localeCompare(b)), state.doubleLetter)
+            : rackMarkup(state.tiles, placed, { doubleLetter: state.doubleLetter }),
+      })}
       <div class="tools">
         <button type="button" data-hint data-key="hint" ${nextHint(board.letters, state.doubleLetter, state.doubleWord, p.best) ? "" : "disabled"}>Hint</button>
-        <button type="button" data-shuffle data-key="shuffle" ${board.spelled ? "disabled" : ""}>Shuffle</button>
-        <button type="button" data-clear data-key="clear" ${placed.size > 1 || !placed.has(null) ? "" : "disabled"}>Clear</button>
+        <button type="button" data-shuffle data-key="shuffle" ${state.tab === "double" ? "disabled" : ""}>Shuffle</button>
+        <button type="button" data-clear data-key="clear" ${placed.size > 1 || !placed.has(null) || state.doubleLetter || state.doubleWord !== null ? "" : "disabled"}>Clear</button>
       </div>
       <button class="primary" data-submit data-key="submit" type="button" ${board.ready ? "" : "disabled"}>See my score</button>
     </div>`;
@@ -436,10 +448,16 @@ function onClick(event) {
     state.cursor = { row, col };
     render();
   } else if (dataset.dl) {
-    state.doubleLetter = dataset.dl;
+    // Tapping the marked letter again unmarks it. Mid-spelling, go straight back to the rack.
+    state.doubleLetter = state.doubleLetter === dataset.dl ? null : dataset.dl;
+    if (state.doubleLetter) showUsefulTab();
+    render();
+  } else if (dataset.tab) {
+    state.tab = dataset.tab;
     render();
   } else if (dataset.dw !== undefined) {
-    state.doubleWord = Number(dataset.dw);
+    const row = Number(dataset.dw);
+    state.doubleWord = state.doubleWord === row ? null : row;
     render();
   }
 }

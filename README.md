@@ -40,8 +40,10 @@ Netlify deploys from `main`. The build command is `npm run build` and the publis
 The line at the top of the board always says what to do next.
 
 1. Tap letters to spell two words. Each letter goes into the outlined blank, and tapping a placed letter takes it back. Dragging works, and so does typing on a keyboard. Each word says straight away whether it counts.
-2. When both words are good, the rack turns into a letter picker. Pick one letter to double.
+2. Pick one letter to double. The "Double a letter" tab is always one tap from the rack, and opens by itself once both words are good.
 3. Tap ×2 beside one word to double it, then tap "See my score".
+
+Both doubles can be marked, moved or removed at any time, even before the words are done. Tapping a marked double again removes it.
 
 Hint makes one correct move toward the closest best answer. After scoring, you can go back to the same board to improve it, or reveal the best answer.
 

@@ -1,5 +1,5 @@
 import { scoreRows } from "./engine.js";
-import { animateFrom, capturePositions, letterPicker, prefersReducedMotion, rackMarkup, wordCard } from "./view.js";
+import { animateFrom, capturePositions, letterPanel, letterPicker, prefersReducedMotion, rackMarkup, wordCard } from "./view.js";
 
 const TILES = [..."TJAOCB"].map((letter, id) => ({ id, letter }));
 const ORDER = [..."CATJOB"].map((letter) => TILES.find((tile) => tile.letter === letter));
@@ -16,6 +16,8 @@ const BEATS = [
   { step: 1, placed: 6, picking: true, hold: 1000 },
   { step: 1, placed: 6, picking: true, letter: DOUBLE_LETTER, tap: `[data-dl="${DOUBLE_LETTER}"]`, hold: 1700 },
   { step: 2, placed: 6, picking: true, letter: DOUBLE_LETTER, nudge: true, hold: 800 },
+  // Double the wrong word first, then switch, to show that a double can be changed.
+  { step: 2, placed: 6, picking: true, letter: DOUBLE_LETTER, word: 0, tap: `[data-dw="0"]`, hold: 1300 },
   { step: 2, placed: 6, picking: true, letter: DOUBLE_LETTER, word: DOUBLE_WORD, tap: `[data-dw="${DOUBLE_WORD}"]`, hold: 3000 },
 ];
 const firstBeat = (step) => BEATS.findIndex((beat) => beat.step === step);
@@ -41,6 +43,7 @@ export function mountGuide(root) {
       <ol class="guide-steps">${STEPS.map(
         (text, i) => `<li><button type="button" data-guide-step="${i}"><span class="num">${i + 1}</span><span>${text}</span></button></li>`,
       ).join("")}</ol>
+      <p class="guide-note"><strong>Changed your mind?</strong> Mark or move your doubles any time, even before your words are done.</p>
     </div>`;
   const stage = root.querySelector(".guide-stage");
   const board = root.querySelector("[data-guide-board]");
@@ -63,17 +66,18 @@ export function mountGuide(root) {
             score: rowScores[row],
             doubleLetter: beat.letter,
             isDoubleWord: beat.word === row,
-            canDouble: Boolean(beat.picking),
             nudgeDouble: beat.nudge,
             cursor: Math.floor(beat.placed / 3) === row ? beat.placed % 3 : null,
           }),
         )
         .join("") +
-      `<div class="panel">${
-        beat.picking
+      letterPanel({
+        tab: beat.picking ? "double" : "letters",
+        doubleLetter: beat.letter,
+        content: beat.picking
           ? letterPicker(ORDER.map((tile) => tile.letter), beat.letter)
-          : rackMarkup(TILES, new Set(placed.map((tile) => tile.id)))
-      }</div>`;
+          : rackMarkup(TILES, new Set(placed.map((tile) => tile.id))),
+      });
     animateFrom(board, before);
     totalEl.textContent = total;
     if (total > shownTotal && !prefersReducedMotion()) {

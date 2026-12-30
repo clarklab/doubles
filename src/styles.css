@@ -154,9 +154,8 @@ button.tile[data-tile] { touch-action: none; cursor: grab; }
   font-weight: 800;
   font-size: 18px;
 }
-.x2:disabled { border: 2px dashed #c4c4c4; background: none; color: #8a8a8a; }
 .x2[aria-pressed="true"] { background: var(--dw); border: 2px solid var(--dw); color: #fff; }
-.x2.is-nudged { animation: nudge 1.1s ease-in-out infinite; }
+.is-nudged { animation: nudge 1.1s ease-in-out infinite; }
 @keyframes nudge {
   50% { transform: scale(1.1); box-shadow: 0 0 0 6px rgb(214 44 97 / .2); }
 }
@@ -172,7 +171,10 @@ button.tile[data-tile] { touch-action: none; cursor: grab; }
   background: var(--wash);
 }
 .panel.hot { background: var(--dl-wash); }
-.panel h2 { font-size: 15px; font-weight: 800; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: 100%; padding: 4px; border-radius: 12px; background: #e6e6e6; }
+.tabs button { min-height: 40px; padding: 4px; border: 0; border-radius: 9px; background: none; font-size: 14px; font-weight: 700; color: #444; }
+.tabs [aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgb(17 17 17 / .2); }
+.tabs b { display: inline-block; padding: 2px 7px; border-radius: 6px; background: var(--dl-tile); color: var(--dl-ink); font-weight: 800; }
 .panel-note { font-size: 13px; font-weight: 600; color: var(--muted); text-align: center; }
 .rack, .picker { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
 .rack {
@@ -201,7 +203,7 @@ button.tile[data-tile] { touch-action: none; cursor: grab; }
 .total { text-align: right; }
 .total span, .guide-score span { display: block; font-size: 12px; font-weight: 700; color: var(--muted); }
 .total strong { display: block; font-size: 40px; line-height: .95; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; }
-.play .panel { min-height: 154px; }
+.play .panel { min-height: 220px; }
 .tools { margin-top: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .tools button { min-height: 44px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; font-weight: 700; font-size: 15px; }
 .tools button:disabled { color: #8a8a8a; border-color: #ececec; }
@@ -227,7 +229,11 @@ button.tile[data-tile] { touch-action: none; cursor: grab; }
 .guide .x2 { height: 42px; }
 .guide .rack, .guide .picker { --tile-w: 38px; width: auto; flex-wrap: nowrap; }
 .guide .panel { padding: 10px; }
-.guide .panel > * { min-height: 44px; }
+.guide .rack, .guide .picker { min-height: 44px; }
+.guide .tabs button { min-height: 32px; }
+.guide .panel { gap: 7px; }
+.guide-note { font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--muted); }
+.guide-note strong { color: var(--ink); }
 .guide-score { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; min-height: 30px; }
 .guide-score strong { font-size: 28px; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
 .guide-toggle {
