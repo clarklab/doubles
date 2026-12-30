@@ -90,7 +90,8 @@ function play(el, frames, options) {
 
 const centre = (rect) => [rect.left + rect.width / 2, rect.top + rect.height / 2];
 
-function burst(target, color, count = 12) {
+export function burst(target, color, count = 12) {
+  if (!target?.isConnected || prefersReducedMotion()) return;
   const rect = target.getBoundingClientRect();
   const [x, y] = centre(rect);
   const ring = sprite(target, "fx-ring", x, y);
@@ -152,6 +153,40 @@ export function slam(el) {
   el.animate({ transform: ["scale(4) rotate(-14deg)", "scale(.86) rotate(3deg)", "scale(1.06) rotate(-4deg)", "rotate(-3deg)"], opacity: [0, 1, 1, 1], offset: [0, 0.4, 0.65, 1] }, { duration: 620, easing: "ease-out" });
 }
 
+const GOLD = "#eab22c";
+
+/** Each star the player earned throws sparks as it lands. Matches the timing of the `star` keyframes. */
+export function landStars(root, onLand) {
+  root.querySelectorAll(".stars .on").forEach((star, i) => {
+    setTimeout(() => {
+      if (!star.isConnected) return;
+      burst(star, GOLD, 8 + i * 4);
+      onLand();
+    }, 100 + (i + 1) * 170 + 330);
+  });
+}
+
+export function leapFlame(flame) {
+  if (!flame || prefersReducedMotion()) return;
+  flame.animate(
+    { transform: ["none", "scale(1.3, .7)", "translateY(-16px) scale(1.25, 1.7)", "scale(1.2, .85)", "none"], transformOrigin: Array(5).fill("50% 100%") },
+    { duration: 640, easing: "ease-in-out" },
+  );
+  setTimeout(() => burst(flame, "#f5762c", 12), 200);
+}
+
+/** Stamp today's circle on the week. */
+export function stampDay(root) {
+  if (prefersReducedMotion()) return;
+  const day = root.querySelector(".week .is-today i");
+  if (!day) return;
+  day.animate({ transform: ["scale(3.4) rotate(-40deg)", "scale(.8) rotate(6deg)", "none"], opacity: [0, 1, 1], offset: [0, 0.6, 1] }, { duration: 520, delay: 620, easing: "ease-in", fill: "backwards" });
+  setTimeout(() => {
+    burst(day, GOLD, 14);
+    leapFlame(root.querySelector(".flame"));
+  }, 960);
+}
+
 /* ---------- The board ---------- */
 
 function snapshot(root) {
@@ -200,6 +235,9 @@ export function updateBoard(root, change, { drop } = {}) {
     if (card.status !== old?.status && card.status === "good") {
       tiles.forEach((el, n) => hop(el, landed * 0.85 + n * 45));
       pop(card.el.querySelector(".card-status"), 1.18, landed * 0.85);
+      const die = card.el.querySelector(".flat-die");
+      die.animate({ rotate: ["0deg", "360deg"], scale: [1, 1.5, 1] }, { duration: 620, delay: landed * 0.85, easing: "cubic-bezier(.3,.7,.3,1)" });
+      setTimeout(() => burst(die, "#17713d", 10), landed * 0.85 + 160);
     } else if (card.status !== old?.status && card.status === "bad") {
       card.el.animate({ translate: ["0 0", "-9px 0", "8px 0", "-6px 0", "4px 0", "0 0"] }, { duration: 400, delay: landed * 0.85 });
     }

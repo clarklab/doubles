@@ -2,6 +2,8 @@
 
 A mobile-first daily word game. Every day has three quick rounds. Two dice roll to set the word lengths, you spell the two words, double one letter and one word, and chase the best score. Roll the same number twice and the whole round counts double.
 
+Play at https://doubles.superfun.games
+
 ## Run
 
 ```bash
@@ -25,7 +27,7 @@ npm run make-puzzles
 
 ## Deploy
 
-Netlify deploys from `main`. The build command is `npm run build` and the publish directory is `dist`, as set in `netlify.toml`.
+Netlify deploys `main` to https://doubles.superfun.games. The build command is `npm run build` and the publish directory is `dist`, as set in `netlify.toml`.
 
 ## The daily game
 
@@ -54,6 +56,7 @@ Home is one step in the browser's history and the game is the next, so Back alwa
 - Yellow is the brand colour. Blue always means the double letter and pink the double word.
 - `src/motion.js` holds the board animation. `updateBoard` compares the board before and after a change and animates the difference, for both the game and the guide. `src/morph.js` updates the page in place so transitions aren't cut off.
 - `src/dice3d.js` rolls the dice with real physics (cannon-es) and draws them with three.js. It loads in the background from the home screen. Without WebGL the game shows flat dice.
+- Small surprises: the face watches the pointer, dice jump when poked, finished words and stars throw sparks, and today is stamped on the week.
 - Animation never blocks a tap, and is switched off when the device asks for reduced motion.
 
 ## Puzzles and word list

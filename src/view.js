@@ -11,6 +11,11 @@ export function staticTile(letter, doubleLetter) {
   return `<span class="tile${letter === doubleLetter ? " is-double" : ""}">${tileFace(letter, doubleLetter)}</span>`;
 }
 
+const PRAISE = ["Good word", "Nice one", "Lovely", "Great word", "Super"];
+
+/** Varied, but always the same for the same word, so it doesn't change while you play on. */
+const praiseFor = (slots) => PRAISE[slots.reduce((sum, tile) => sum + tile.letter.charCodeAt(0), 0) % PRAISE.length];
+
 export function tileMarkup(tile, { doubleLetter = null, label = "" } = {}) {
   const doubled = tile.letter === doubleLetter;
   const points = letterScore(tile.letter, doubleLetter);
@@ -26,7 +31,7 @@ export function tileMarkup(tile, { doubleLetter = null, label = "" } = {}) {
 export function wordCard({ row, slots, status, score, doubleLetter, isDoubleWord, nudgeDouble, cursor }) {
   const text = {
     "": `${slots.length}-letter word`,
-    good: `<span class="mark" aria-hidden="true">✓</span> Good word`,
+    good: status === "good" && `<span class="mark" aria-hidden="true">✓</span> ${praiseFor(slots)}`,
     bad: `<span class="mark" aria-hidden="true">✕</span> Not in our list`,
   }[status];
   return `<div class="card${isDoubleWord ? " is-double" : ""}${status ? ` is-${status}` : ""}" data-card="${row}" data-status="${status}">
