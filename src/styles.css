@@ -156,7 +156,11 @@ button.tile:active, .tile.is-pressed { scale: .9; }
   transition: --spread .5s var(--ease), box-shadow .3s .1s;
 }
 .card.is-double { --spread: 460px; box-shadow: inset 0 0 0 2px var(--dw); }
-.card-top { display: flex; justify-content: space-between; font-size: 14px; font-weight: 800; }
+.card-top { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 800; }
+.card-top .flat-die { width: 24px; height: 24px; padding: 3px; border-radius: 7px; }
+.card-top .flat-die i { width: 4.5px; height: 4.5px; }
+.card-score { margin-left: auto; white-space: nowrap; }
+.maths { font-weight: 700; }
 .card-score { font-variant-numeric: tabular-nums; }
 .is-good .card-status { color: var(--good); }
 .is-bad .card-status { color: var(--bad); }

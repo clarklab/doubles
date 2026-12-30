@@ -41,7 +41,7 @@ Netlify deploys from `main`. The build command is `npm run build` and the publis
 - Each word is 3 to 6 letters long and must be in the word list.
 - You get exactly enough tiles for both words, plus one spare. A tile can be used once.
 - Letters are worth their traditional Scrabble values.
-- The double letter doubles every tile of that letter. The double word then doubles that word's score. Both can apply to the same tile, and both can be changed at any time before "I'm done".
+- The double letter doubles every tile of that letter. The double word then doubles that word's score. Both can apply to the same tile, and both can be changed at any time before you lock the round in.
 - The best score earns 3 stars, 85% or more earns 2, anything else earns 1.
 
 Letters can be tapped, dragged or typed. First-time players see the animated guide before their first roll. It is drawn with the game's own board markup (`src/view.js`) and stays still when the device asks for reduced motion.

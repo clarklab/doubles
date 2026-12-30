@@ -27,6 +27,7 @@ const state = {
   doubleWord: null,
   tab: "letters", // the bottom panel: "letters" or "double"
   hints: 0,
+  note: "", // what the last hint did
   best: null, // the top answers for this round
   showBest: false, // the scorecard toggle
 };
@@ -148,6 +149,7 @@ function shuffleTiles() {
 
 function useHint() {
   const letters = letterRows();
+  let note = "";
   const hint = nextHint(letters, state.doubleLetter, state.doubleWord, state.best);
   if (!hint) return;
   if (hint.type === "tile") {
@@ -158,12 +160,17 @@ function useHint() {
       return at && hint.answer.words[at.row][at.col] !== hint.letter;
     });
     placeTile((inRack ?? misplaced).id, hint.row, hint.col);
+    note = `Hint: we put ${hint.letter} in the right place.`;
   } else if (hint.type === "letter") {
     state.doubleLetter = hint.letter;
     state.tab = "double";
-  } else state.doubleWord = hint.row;
+    note = `Hint: ${hint.letter} is the best letter to double.`;
+  } else {
+    state.doubleWord = hint.row;
+    note = `Hint: ${letters[hint.row].join("")} is the best word to double.`;
+  }
   state.hints += 1;
-  render();
+  render({ note });
 }
 
 /* ---------- Screens ---------- */
@@ -245,6 +252,7 @@ function coachMood({ status, step }) {
 }
 
 function coachText({ step, status, letters, wasted }) {
+  if (state.note) return state.note;
   const bad = status.indexOf("bad");
   if (bad !== -1) return `${letters[bad].join("")} isn't in our list. Tap a letter to undo.`;
   if (step === 0 && state.tab === "double") return "Pick a letter to double. You can change it later.";
@@ -252,7 +260,7 @@ function coachText({ step, status, letters, wasted }) {
   if (wasted) return `${state.doubleLetter} isn't in your words. Pick another letter to double.`;
   if (step === 1) return "Pick a letter to double.";
   if (step === 2) return "Tap ×2 next to the word to double.";
-  return "All set! Tap I'm done, or change anything.";
+  return "All set! You can still change anything.";
 }
 
 function renderPlay() {
@@ -297,7 +305,7 @@ function renderPlay() {
         <button type="button" data-hint data-key="hint" ${nextHint(board.letters, state.doubleLetter, state.doubleWord, state.best) ? "" : "disabled"}>Hint</button>
         <button type="button" data-shuffle data-key="shuffle" ${state.tab === "double" ? "disabled" : ""}>Shuffle</button>
       </div>
-      <button class="primary" data-submit data-key="submit" type="button" ${board.ready ? "" : "disabled"}>I'm done</button>
+      <button class="primary" data-submit data-key="submit" type="button" ${board.ready ? "" : "disabled"}>${["1 of 3: Spell two words", "2 of 3: Double a letter", "3 of 3: Double a word", `Lock in ${board.total} points`][board.step]}</button>
     </div>`;
 }
 
@@ -415,7 +423,9 @@ async function playRoll(screen) {
   if (!help.open) go.focus({ preventScroll: true });
 }
 
-function render({ focus = null, drop = null } = {}) {
+/** `note` replaces the coach's advice until the next change. */
+function render({ focus = null, drop = null, note = "" } = {}) {
+  state.note = note;
   const screen = { home: renderHome, roll: renderRoll, play: renderPlay, result: renderResult, card: renderCard }[state.view];
   const next = parse(`<main class="shell view-${state.view}">${screen()}</main>`);
   const key = `${state.view}-${state.day}-${state.turn}`;
