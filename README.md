@@ -38,6 +38,10 @@ Netlify deploys `main` to https://doubles.superfun.games. The build command is `
 - Finishing all three rounds keeps the streak going. The day changes at midnight where the player is.
 - The scorecard lists the rounds in the same order for everyone and switches between "My words" and "Best words".
 
+## Practice
+
+Practice has 14 hand-written puzzles in `src/practice.js`. Each name is a clue to the best answer. They can be replayed, keep the most stars earned, and never change the streak.
+
 ## Rules
 
 - Each word is 3 to 6 letters long and must be in the word list.

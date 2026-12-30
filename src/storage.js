@@ -49,14 +49,14 @@ export function orderFor(day) {
   return saved.days[day].order;
 }
 
-/** What we know about one round. Ignored if its puzzle has been rewritten since. */
+/** What we know about one round. `day` is a day number, or "practice". Ignored if its puzzle has been rewritten since. */
 function savedRound(day, index, code) {
   const round = saved.days[day]?.rounds?.[index];
   return round?.code === code ? round : {};
 }
 
 export function saveRound(day, index, code, changes) {
-  orderFor(day);
+  if (!saved.days[day] || typeof saved.days[day] !== "object") saved.days[day] = {};
   const record = saved.days[day];
   record.rounds = { ...record.rounds, [index]: { ...savedRound(day, index, code), ...changes, code } };
   store();
@@ -67,6 +67,9 @@ export function resultOf(day, index, code) {
   const { result } = savedRound(day, index, code);
   return Array.isArray(result?.words) && result.words.length === 2 && Number.isFinite(result.score) ? result : null;
 }
+
+/** The most stars ever earned on a practice puzzle. */
+export const topStars = (day, index, code) => savedRound(day, index, code).top ?? 0;
 
 /** The board as it was left, or null if there is none or it doesn't fit the puzzle. */
 export function boardOf(day, index, { code, tiles, lengths }) {

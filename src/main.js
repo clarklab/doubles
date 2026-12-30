@@ -1,7 +1,7 @@
 import { mountGuide } from "./guide.js";
 import { afterHints, closestAnswer, dayNumber, parseDictionary, scoreRows, starsFor, VALUES } from "./engine.js";
 import { dateLabel, roundsFor, timeToMidnight, weekOf } from "./daily.js";
-import { boardOf, finishDay, hasSeenGuide, isFinished, markGuideSeen, orderFor, resultOf, saveRound, streakOn } from "./storage.js";
+import { boardOf, finishDay, hasSeenGuide, isFinished, markGuideSeen, orderFor, resultOf, saveRound, streakOn, topStars } from "./storage.js";
 import { diceMarkup, flatDie, preloadDice, rollDice, teaseDie } from "./dice.js";
 import { face, wakeWordmark, watchPointer, wordmark } from "./brand.js";
 import { icon } from "./icons.js";
@@ -9,6 +9,7 @@ import { morph, parse } from "./morph.js";
 import { confetti, enterScreen, landStars, leapFlame, slam, stampDay, updateBoard } from "./motion.js";
 import { drawShareCard } from "./sharecard.js";
 import { closeSheet, isSheetOpen, openSheet, updateSheet } from "./sheet.js";
+import { PRACTICE } from "./practice.js";
 import { solve } from "./solver.js";
 import { letterGrid, letterPanel, rackMarkup, staticTile, wordCard } from "./view.js";
 
@@ -17,11 +18,11 @@ const help = document.getElementById("help");
 const sheet = document.getElementById("sheet");
 const SITE = "https://doubles.superfun.games";
 
-// Screens: home, roll, play, result (one round) and card (all three).
+// Screens: home, roll, play, result (one round), card (all three) and practice (the list of practice puzzles).
 const state = {
   dict: null,
   view: "home",
-  day: dayNumber(),
+  day: dayNumber(), // or "practice"
   rounds: [], // today's three rounds, the same for everyone
   order: [], // the order this player meets them in
   turn: 0, // 0, 1 or 2: how far through the order
@@ -45,6 +46,13 @@ const result = (index) => resultOf(state.day, index, state.rounds[index].code);
 const turnsDone = () => state.order.filter((index) => result(index)).length;
 const tileById = (id) => state.tiles.find((tile) => tile.id === id);
 const letterRows = () => state.rows.map((row) => row.map((id) => (id === null ? "" : tileById(id).letter)));
+
+const isPractice = () => state.day === "practice";
+
+/** Practice works like a day with 14 rounds, but never touches the streak. */
+function loadPractice() {
+  Object.assign(state, { day: "practice", rounds: PRACTICE, order: PRACTICE.map((_, i) => i), tiles: [], showBest: false });
+}
 
 function loadDay(day) {
   Object.assign(state, { day, rounds: roundsFor(day), order: orderFor(day), tiles: [], showBest: false });
@@ -80,6 +88,9 @@ function readBoard() {
 function loadRound() {
   const puzzle = round();
   const board = boardOf(state.day, roundIndex(), puzzle);
+  const { best } = solve(puzzle, state.dict);
+  // Practice puzzles have a themed answer. Show that one when others score the same.
+  if (puzzle.words) best.sort((a, b) => (b.words.join() === puzzle.words.join()) - (a.words.join() === puzzle.words.join()));
   Object.assign(state, {
     tiles: [...puzzle.tiles].map((letter, id) => ({ id, letter })),
     rows: board ? board.rows.map((row) => [...row]) : puzzle.lengths.map((length) => Array(length).fill(null)),
@@ -88,7 +99,7 @@ function loadRound() {
     doubleWord: board?.doubleWord ?? null,
     hints: Array.isArray(board?.hints) ? board.hints : [],
     answer: board?.answer ?? null,
-    best: solve(puzzle, state.dict).best,
+    best,
   });
 }
 
@@ -241,6 +252,8 @@ function streakCard() {
   </section>`;
 }
 
+const practiceButton = () => `<button class="practice-button" data-practice data-key="practice" type="button">${icon("practice")}Practice</button>`;
+
 const countdown = () => `<p class="countdown">Next game in <strong data-countdown>${timeToMidnight()}</strong></p>`;
 
 function renderHome() {
@@ -263,17 +276,37 @@ function renderHome() {
       .join("")}</ol>
     <button class="primary big" data-start data-key="start" type="button">${done === 3 ? "See my scorecard" : started ? "Keep playing" : "Play today's game"}</button>
     ${streakCard()}
-    ${done === 3 ? countdown() : `<button class="link" data-help type="button">How to play</button>`}`;
+    ${done === 3 ? countdown() : `<button class="link" data-help type="button">How to play</button>`}
+    ${practiceButton()}`;
+}
+
+function renderPractice() {
+  return `
+    ${gameBar("happy")}
+    <header class="practice-top">
+      <h1 tabindex="-1">Practice</h1>
+      <p>Each name is a clue. Practice doesn't change your streak.</p>
+    </header>
+    <ol class="practice-list">${PRACTICE.map(({ name, code }, index) => {
+      const stars = topStars("practice", index, code);
+      const started = !result(index) && boardOf("practice", index, PRACTICE[index]);
+      return `<li><button type="button" class="${stars ? "done" : ""}" data-puzzle="${index}" data-key="puzzle-${index}">
+        <span class="practice-name">${name}</span>
+        ${started ? `<span class="practice-started">Keep playing</span>` : starRow(stars)}
+      </button></li>`;
+    }).join("")}</ol>`;
 }
 
 /** The bar over every game screen. The logo's face reacts to play. */
 const gameBar = (mood) => `<header class="bar">
-  <button class="icon" data-home data-key="home" type="button" aria-label="Back to home">${icon("back")}</button>
+  <button class="icon" data-home data-key="home" type="button" aria-label="Back">${icon("back")}</button>
   ${mood ? `<span class="bar-mark">${face(mood)}</span>` : ""}
   <button class="icon" data-help data-key="help" type="button" aria-label="How to play">${icon("help")}</button>
 </header>`;
 
-const roundLabel = () => `<h1 class="small-title" tabindex="-1">Round ${state.turn + 1} of 3</h1>`;
+const roundName = () => (isPractice() ? `Practice: ${round().name}` : `Round ${state.turn + 1} of 3`);
+
+const roundLabel = () => `<h1 class="small-title" tabindex="-1">${roundName()}</h1>`;
 
 function renderRoll() {
   const { lengths, times } = round();
@@ -367,9 +400,17 @@ function wordPair({ words, doubleLetter, doubleWord }, key) {
     .join("")}</div>`;
 }
 
+/** Switches between the player's words and the best ones. */
+function showTabs() {
+  const tab = (name, label) => `<button type="button" data-show="${name}" data-key="show-${name}" aria-pressed="${state.showBest === (name === "best")}">${label}</button>`;
+  return `<div class="tabs${state.showBest ? " is-right" : ""}" role="group" aria-label="Show">${tab("mine", "My words")}${tab("best", "Best words")}</div>`;
+}
+
 function renderResult() {
   const played = result(roundIndex());
   const { stars, score, best, hints } = played;
+  const pair = isPractice() && state.showBest ? played.answer : played;
+  const last = state.turn === PRACTICE.length - 1;
   return `
     ${gameBar()}
     <section class="result">
@@ -378,10 +419,12 @@ function renderResult() {
       <h1 tabindex="-1">${["Nice work!", "So close!", "Perfect!"][stars - 1]}</h1>
       <p class="result-line"><strong data-count-in data-value="${score}">${score}</strong> points</p>
       ${hints ? `<p class="result-cost"><b class="cost">−${hints * 10}%</b> for ${hints} hint${hints === 1 ? "" : "s"}</p>` : ""}
-      ${wordPair(played, "round")}
-      <p class="soft">Round ${state.turn + 1} of 3. ${stars === 3 ? "That's the best possible score!" : `The best possible score was ${best}.`}</p>
+      ${isPractice() && score < best ? showTabs() : ""}
+      ${wordPair(pair, pair === played ? "mine" : "best")}
+      <p class="soft">${roundName()}. ${stars === 3 ? "That's the best possible score!" : `The best possible score was ${best}.`}</p>
     </section>
-    <button class="primary big" data-next data-key="next" type="button">${turnsDone() === 3 ? "See my scorecard" : "Next round"}</button>`;
+    <button class="primary big" data-next data-key="next" type="button">${isPractice() ? (last ? "All practice puzzles" : "Next puzzle") : turnsDone() === 3 ? "See my scorecard" : "Next round"}</button>
+    ${isPractice() ? `<button class="practice-button" data-again data-key="again" type="button">${icon("replay")}Try again</button>` : ""}`;
 }
 
 const sum = (list, key) => list.reduce((total, item) => total + item[key], 0);
@@ -392,7 +435,6 @@ function renderCard() {
   const best = sum(played, "best");
   const shown = state.showBest ? best : mine;
   const which = state.showBest ? "best" : "mine";
-  const tab = (name, label) => `<button type="button" data-show="${name}" data-key="show-${name}" aria-pressed="${which === name}">${label}</button>`;
   return `
     ${gameBar("happy")}
     <h1 class="small-title" tabindex="-1">${dateLabel(state.day)}</h1>
@@ -400,7 +442,7 @@ function renderCard() {
       <strong data-total data-count data-count-in data-value="${shown}">${shown}</strong>
       <span data-key="${which}">${state.showBest ? "best possible" : `out of ${best} points`}</span>
     </section>
-    <div class="tabs${state.showBest ? " is-right" : ""}" role="group" aria-label="Show">${tab("mine", "My words")}${tab("best", "Best words")}</div>
+    ${showTabs()}
     <ol class="score-rows">${state.rounds
       .map((puzzle, index) => {
         const mineHere = played[index];
@@ -418,7 +460,8 @@ function renderCard() {
       .join("")}</ol>
     <p class="card-streak">${FLAME}<span><strong>${streakOn(state.day)}</strong> day streak</span></p>
     <button class="primary big" data-share data-key="share" type="button">${icon("share")}<span>Share my scorecard</span></button>
-    ${countdown()}`;
+    ${countdown()}
+    ${practiceButton()}`;
 }
 
 /** Rounds are always listed in the same order here, so friends can compare line by line. */
@@ -524,7 +567,7 @@ async function playRoll(screen) {
 /** `note` replaces the coach's advice until the next change. */
 function render({ focus = null, drop = null, note = "" } = {}) {
   state.note = note;
-  const screen = { home: renderHome, roll: renderRoll, play: renderPlay, result: renderResult, card: renderCard }[state.view];
+  const screen = { home: renderHome, roll: renderRoll, play: renderPlay, result: renderResult, card: renderCard, practice: renderPractice }[state.view];
   const next = parse(`<main class="shell view-${state.view}">${screen()}</main>`);
   const key = `${state.view}-${state.day}-${state.turn}`;
   const focusedKey = document.activeElement?.dataset?.key;
@@ -580,6 +623,42 @@ function showHome(options) {
   show("home", options);
 }
 
+function showPractice(options) {
+  loadPractice();
+  state.turn = 0;
+  show("practice", options);
+}
+
+/** Pick a practice puzzle up where it was left: a roll, a board or its result. */
+function showPuzzle(index, options) {
+  loadPractice();
+  state.turn = index;
+  loadRound();
+  show(result(index) ? "result" : boardOf("practice", index, round()) ? "play" : "roll", options);
+}
+
+function openPractice() {
+  history.pushState({ game: true, practice: true }, "");
+  showPractice();
+}
+
+/** Practice puzzles can be played as often as you like, so a finished one starts afresh. `move` is pushState or replaceState. */
+function startPuzzle(index, move) {
+  if (!hasSeenGuide()) {
+    openHelp(() => startPuzzle(index, move));
+    return;
+  }
+  if (result(index)) saveRound("practice", index, PRACTICE[index].code, { result: null, board: null });
+  history[move]({ game: true, practice: true, puzzle: index }, "");
+  showPuzzle(index);
+}
+
+function nextRound() {
+  if (!isPractice()) showGame();
+  else if (state.turn === PRACTICE.length - 1) goHome();
+  else startPuzzle(state.turn + 1, "replaceState");
+}
+
 /** Pick up wherever today's game is: a roll, a board in progress or the scorecard. */
 function showGame(options) {
   const done = turnsDone();
@@ -603,6 +682,7 @@ function startGame() {
   showGame();
 }
 
+/** One step back: from a practice puzzle to the list, otherwise home. */
 function goHome() {
   if (history.state?.game) history.back();
   else showHome();
@@ -610,6 +690,12 @@ function goHome() {
 
 function showEntry(options) {
   const entry = history.state;
+  if (entry?.practice) {
+    if (PRACTICE[entry.puzzle]) showPuzzle(entry.puzzle, options);
+    else showPractice(options);
+    return;
+  }
+  if (isPractice()) loadDay(dayNumber());
   if (entry?.game && entry.day === state.day) showGame(options);
   else showHome(options);
 }
@@ -620,19 +706,22 @@ function finishRound() {
   if (!ready) return;
   const best = state.best[0];
   const bestScore = scoreRows(best.words.map((word) => [...word]), best.doubleLetter, best.doubleWord).total * round().times;
+  const stars = starsFor(total, bestScore);
   saveRound(state.day, roundIndex(), round().code, {
+    ...(isPractice() && { top: Math.max(stars, topStars(state.day, roundIndex(), round().code)) }),
     result: {
       words: letters.map((row) => row.join("")),
       doubleLetter: state.doubleLetter,
       doubleWord: state.doubleWord,
       score: total,
       best: bestScore,
-      stars: starsFor(total, bestScore),
+      stars,
       hints: state.hints.length,
       answer: best,
     },
   });
-  if (turnsDone() === 3) {
+  state.showBest = false;
+  if (!isPractice() && turnsDone() === 3) {
     finishDay(state.day);
     state.justFinished = true;
   }
@@ -760,7 +849,10 @@ function onClick(event) {
   else if (dataset.help !== undefined) openHelp();
   else if (dataset.go !== undefined) show("play");
   else if (dataset.submit !== undefined) finishRound();
-  else if (dataset.next !== undefined) showGame();
+  else if (dataset.next !== undefined) nextRound();
+  else if (dataset.practice !== undefined) openPractice();
+  else if (dataset.puzzle) startPuzzle(Number(dataset.puzzle), "pushState");
+  else if (dataset.again !== undefined) startPuzzle(state.turn, "replaceState");
   else if (dataset.share !== undefined) openShare();
   else if (dataset.shareBy) shareBy(dataset.shareBy, el);
   else if (dataset.pick !== undefined) openSheet(SHEETS.letters());
