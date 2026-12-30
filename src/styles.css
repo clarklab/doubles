@@ -370,6 +370,20 @@ ol { list-style: none; }
 .countdown { text-align: center; font-size: 16px; font-weight: 600; }
 .view-home .link { font-size: 17px; }
 
+/* Practice */
+.practice-button { display: flex; align-items: center; justify-content: center; gap: 8px; justify-self: center; align-self: center; min-height: 48px; padding: 0 22px; border: 2px solid var(--line); border-radius: 14px; background: #fff; font-size: 17px; font-weight: 700; transition: scale .2s var(--spring); }
+.practice-button:active, .practice-list button:active { scale: .95; }
+.practice-top { text-align: center; display: grid; gap: 6px; }
+.practice-top h1 { font: 700 38px/1.05 var(--display); letter-spacing: -.035em; }
+.practice-top p { font-size: 16px; font-weight: 600; color: var(--muted); text-wrap: balance; }
+.practice-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.practice-list button { display: grid; justify-items: center; align-content: center; gap: 6px; width: 100%; min-height: 76px; padding: 8px 6px; border: 0; border-radius: 16px; background: var(--wash); transition: scale .2s var(--spring); }
+.practice-list .done { background: #fff; box-shadow: inset 0 0 0 2px var(--line); }
+.practice-name { font-size: 17px; font-weight: 800; letter-spacing: -.02em; }
+.practice-started { min-height: 23px; font-size: 14px; font-weight: 700; color: var(--muted); }
+.result .tabs { max-width: 320px; }
+.result .soft { text-wrap: balance; }
+
 /* The dice */
 body[data-view="roll"] { overflow-x: clip; }
 .roll { position: relative; flex: 1; min-height: 430px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; }

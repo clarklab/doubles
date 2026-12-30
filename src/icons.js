@@ -11,7 +11,9 @@ import hint from "@material-symbols/svg-700/rounded/lightbulb.svg?raw";
 import letter from "@material-symbols/svg-700/rounded/match_case.svg?raw";
 import pause from "@material-symbols/svg-700/rounded/pause-fill.svg?raw";
 import place from "@material-symbols/svg-700/rounded/my_location.svg?raw";
+import practice from "@material-symbols/svg-700/rounded/exercise.svg?raw";
 import play from "@material-symbols/svg-700/rounded/play_arrow-fill.svg?raw";
+import replay from "@material-symbols/svg-700/rounded/replay.svg?raw";
 import reset from "@material-symbols/svg-700/rounded/restart_alt.svg?raw";
 import share from "@material-symbols/svg-700/rounded/ios_share.svg?raw";
 import shuffle from "@material-symbols/svg-700/rounded/shuffle.svg?raw";
@@ -19,7 +21,7 @@ import star from "@material-symbols/svg-700/rounded/star-fill.svg?raw";
 import text from "@material-symbols/svg-700/rounded/notes.svg?raw";
 import word from "@material-symbols/svg-700/rounded/looks_two.svg?raw";
 
-const ICONS = { back, check, chevron, close, copy, download, fire, help, hint, letter, pause, place, play, reset, share, shuffle, star, text, word };
+const ICONS = { back, check, chevron, close, copy, download, fire, help, hint, letter, pause, place, play, practice, replay, reset, share, shuffle, star, text, word };
 
 /** The outline alone, on a 960 square whose top is at -960. For drawing on a canvas. */
 export const iconPath = (name) => ICONS[name].match(/ d="([^"]+)"/)[1];
