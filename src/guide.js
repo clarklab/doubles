@@ -10,15 +10,15 @@ const WORDS = ["CAT", "JUMP"];
 const LETTERS = [...WORDS.join("")];
 const TILES = [..."MTJAEUCP"].map((letter, id) => ({ id, letter }));
 const ORDER = LETTERS.map((letter) => TILES.find((tile) => tile.letter === letter)); // tile by tile, as they are tapped
-const DOUBLE_LETTER = "J";
+const DOUBLE_LETTER = "C"; // from CAT, as the doubles have to be in different words
 const DOUBLE_WORD = 1;
 const FULL = { placed: LETTERS.length };
 
 // `board` is the finished picture, used when motion is off or paused.
 const CARDS = [
   { text: "Roll the dice, then spell two words.", board: { ...FULL, rack: true }, demo: spellDemo },
-  { text: 'Unlike other word games, <b class="is-letter">you choose the double letter score.</b>', board: { ...FULL, letter: DOUBLE_LETTER, picker: true }, demo: letterDemo },
-  { text: 'And <b class="is-word">you choose the double word score.</b>', board: { ...FULL, letter: DOUBLE_LETTER, word: DOUBLE_WORD }, demo: wordDemo },
+  { text: 'Unlike other word games, <b class="is-word">you choose the double word score.</b>', board: { ...FULL, word: DOUBLE_WORD }, demo: wordDemo },
+  { text: 'And <b class="is-letter">you choose the double letter score,</b> in the other word.', board: { ...FULL, letter: DOUBLE_LETTER, word: DOUBLE_WORD, picker: true }, demo: letterDemo },
   { text: "Score as many points as you can! <small>Look closely. The first words you spot may not score the most.</small>" },
 ];
 
@@ -51,7 +51,7 @@ function boardMarkup({ placed, letter = null, word = null, rack = false, picker 
       .join("")}
     ${rack ? rackMarkup(TILES, new Set(tiles.map((tile) => tile.id))) : ""}
     ${picker ? pickLetterButton(letter, !letter && !open) : ""}
-    ${open ? `<div class="guide-sheet" data-key="sheet">${letterGrid(LETTERS, null)}</div>` : ""}
+    ${open ? `<div class="guide-sheet" data-key="sheet">${letterGrid([...WORDS[1 - DOUBLE_WORD]], null)}</div>` : ""}
   </div>`;
 }
 
@@ -67,7 +67,7 @@ async function spellDemo(go) {
 }
 
 async function letterDemo(go) {
-  const board = { ...FULL, picker: true };
+  const board = { ...FULL, word: DOUBLE_WORD, picker: true };
   go.fresh(board);
   await go.wait(1000);
   await go.tap("[data-pick]", { ...board, open: true });
@@ -76,10 +76,9 @@ async function letterDemo(go) {
 }
 
 async function wordDemo(go) {
-  const board = { ...FULL, letter: DOUBLE_LETTER };
-  go.fresh({ ...board, nudge: true });
+  go.fresh({ ...FULL, nudge: true });
   await go.wait(1200);
-  await go.tap(`[data-dw="${DOUBLE_WORD}"]`, { ...board, word: DOUBLE_WORD });
+  await go.tap(`[data-dw="${DOUBLE_WORD}"]`, { ...FULL, word: DOUBLE_WORD });
 }
 
 /** Mounts the guide in `root`. `onDone` runs when the player is finished with it. Returns a function that stops it. */

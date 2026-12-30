@@ -1,5 +1,6 @@
 // Each day's rounds and the streak, kept on this device. Everything still works when storage is blocked or full.
 const KEY = "doubles-daily";
+const GUIDE = 2; // goes up when the rules change, so everyone sees the guide once more
 
 function load() {
   try {
@@ -8,13 +9,13 @@ function load() {
       return {
         days: saved.days && typeof saved.days === "object" ? saved.days : {},
         finished: Array.isArray(saved.finished) ? saved.finished.filter(Number.isInteger) : [],
-        seenGuide: saved.seenGuide === true,
+        seenGuide: saved.seenGuide === GUIDE ? GUIDE : 0,
       };
     }
   } catch {
     // Blocked or damaged storage: start fresh.
   }
-  return { days: {}, finished: [], seenGuide: false };
+  return { days: {}, finished: [], seenGuide: 0 };
 }
 
 let saved = load();
@@ -99,9 +100,9 @@ export function streakOn(day) {
   return count;
 }
 
-export const hasSeenGuide = () => saved.seenGuide;
+export const hasSeenGuide = () => saved.seenGuide === GUIDE;
 
 export function markGuideSeen() {
-  saved.seenGuide = true;
+  saved.seenGuide = GUIDE;
   store();
 }

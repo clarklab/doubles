@@ -43,3 +43,15 @@ export function solve({ tiles, lengths }, words) {
   }
   return { score, best };
 }
+
+/**
+ * Whether doubling the word with the higher points is also the best way to double these two words.
+ * When it isn't, the player has a real choice to make.
+ */
+export function isObvious(words) {
+  const rows = words.map((word) => [...word]);
+  const top = [0, 1].map((doubleWord) => Math.max(...rows[1 - doubleWord].map((letter) => scoreRows(rows, letter, doubleWord).total)));
+  const [first, second] = scoreRows(rows, null, null).rowScores;
+  if (first === second) return top[0] === top[1];
+  return first > second ? top[0] >= top[1] : top[1] >= top[0];
+}

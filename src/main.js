@@ -33,6 +33,7 @@ const state = {
   doubleWord: null,
   hints: [], // the hints bought this round: "letter", "word" and "spots"
   answer: null, // the best answer the hints point to
+  swept: false, // whether every letter of a clean sweep is used
   note: "", // what the last hint did
   best: null, // the top answers for this round
   showBest: false, // the scorecard toggle
@@ -68,18 +69,20 @@ function readBoard() {
   const letters = letterRows();
   const status = letters.map(wordStatus);
   const spelled = status.every((s) => s === "good");
-  // A doubled letter left out of both finished words scores nothing, so ask for another.
-  const wasted = spelled && state.doubleLetter !== null && !letters.flat().includes(state.doubleLetter);
-  const hasLetter = state.doubleLetter !== null && !wasted;
   const hasWord = state.doubleWord !== null;
+  // The doubled letter counts only in the other word. If it isn't there it scores nothing, so ask for another.
+  const letterWords = hasWord ? [letters[1 - state.doubleWord]] : letters;
+  const wasted = spelled && state.doubleLetter !== null && !letterWords.flat().includes(state.doubleLetter);
+  const hasLetter = state.doubleLetter !== null && !wasted;
   const { rowScores, total } = scoreRows(letters, state.doubleLetter, state.doubleWord);
   return {
     letters,
     status,
     spelled,
     wasted,
+    letterWords,
     ready: spelled && hasLetter && hasWord,
-    step: !spelled ? 0 : !hasLetter ? 1 : !hasWord ? 2 : 3,
+    step: !spelled ? 0 : !hasWord ? 1 : !hasLetter ? 2 : 3,
     rowScores,
     total: afterHints(total * round().times, state.hints.length),
   };
@@ -167,18 +170,18 @@ function resetTiles() {
 /* ---------- Pop-ups ---------- */
 
 const HINTS = {
-  letter: { icon: "letter", name: "Pick my double letter", done: () => `${state.answer.doubleLetter} is the best letter to double` },
   word: { icon: "word", name: "Pick my double word", done: () => `The ${["top", "bottom"][state.answer.doubleWord]} word is the best to double` },
+  letter: { icon: "letter", name: "Pick my double letter", done: () => `${state.answer.doubleLetter} is the best letter to double` },
   spots: { icon: "place", name: "Show where it goes", done: () => "The blue spots are for your double letter" },
 };
 
 const SHEETS = {
   letters() {
     const board = readBoard();
-    const letters = [...new Set(board.spelled ? board.letters.flat() : round().tiles)].sort((a, b) => VALUES[b] - VALUES[a] || a.localeCompare(b));
+    const letters = [...new Set(board.spelled ? board.letterWords.flat() : round().tiles)].sort((a, b) => VALUES[b] - VALUES[a] || a.localeCompare(b));
     return {
       title: "Double a letter",
-      body: `<p class="sheet-text">Pick one. Every tile with that letter scores double.</p>
+      body: `<p class="sheet-text">${board.spelled && state.doubleWord !== null ? `Pick one from ${board.letterWords[0].join("")}, the word you didn't double.` : "Pick one. It scores double in the word you don't double."}</p>
         ${letterGrid(letters, state.doubleLetter)}
         <p class="sheet-note">Change your doubles any time.</p>`,
     };
@@ -225,7 +228,7 @@ function buyHint(key) {
 
 /** The blanks in a row that the double letter fills in the answer, once that hint is bought. */
 function hintSpots(row) {
-  if (!state.hints.includes("spots")) return [];
+  if (!state.hints.includes("spots") || row === state.answer.doubleWord) return [];
   return [...state.answer.words[row]].flatMap((letter, col) => (letter === state.answer.doubleLetter ? [col] : []));
 }
 
@@ -302,10 +305,13 @@ const gameBar = (mood) => `<header class="bar">
 
 const roundName = () => (isPractice() ? `Practice: ${round().name}` : `Round ${state.turn + 1} of 3`);
 
+/** What makes a round different: its theme, or no spare letter. */
+const roundTag = ({ theme, sweep }) => (theme || sweep ? `<b class="tag${sweep ? " is-sweep" : ""}">${icon(sweep ? "sweep" : "theme")}${theme || "Clean sweep"}</b>` : "");
+
 const roundLabel = () => `<h1 class="small-title" tabindex="-1">${roundName()}</h1>`;
 
 function renderRoll() {
-  const { lengths, times } = round();
+  const { lengths, times, theme, sweep } = round();
   return `
     ${gameBar("happy")}
     ${roundLabel()}
@@ -314,7 +320,8 @@ function renderRoll() {
       ${diceMarkup(lengths)}
       <div class="rolled" data-rolled hidden>
         <p class="roll-names">${lengths.map((n, i) => `<span class="is-${["one", "two"][i]}"><strong>${n}</strong> letters</span>`).join("")}</p>
-        <p class="roll-say" role="status">${times === 2 ? "This whole round is worth double!" : `Spell a ${lengths[0]}-letter word and a ${lengths[1]}-letter word.`}</p>
+        ${roundTag(round())}
+        <p class="roll-say" role="status">${times === 2 ? "This whole round is worth double!" : theme ? "The best words match the theme." : sweep ? "No spare letters. Use every one!" : `Spell a ${lengths[0]}-letter word and a ${lengths[1]}-letter word.`}</p>
       </div>
     </div>
     <button class="primary big" data-go data-key="go" type="button" disabled>Rolling…</button>`;
@@ -329,10 +336,11 @@ function coachText({ step, status, letters, wasted }) {
   if (state.note) return state.note;
   const bad = status.indexOf("bad");
   if (bad !== -1) return `${letters[bad].join("")} isn't in our list. Tap a letter to undo.`;
-  if (step === 0) return status.includes("good") ? "Good. Now spell the other word." : "Tap letters to spell two words.";
-  if (wasted) return `${state.doubleLetter} isn't in your words. Pick another letter to double.`;
-  if (step === 1) return "Now choose a letter to double.";
-  if (step === 2) return "Tap ×2 next to the word to double.";
+  if (step === 0) return status.includes("good") ? "Good. Now spell the other word." : round().theme ? "Spell two words. The theme is a clue." : round().sweep ? "Spell two words. Use every letter!" : "Tap letters to spell two words.";
+  if (step === 1) return round().sweep ? "Clean sweep! Tap ×2 to double one word." : "Now tap ×2 to double one word.";
+  const other = letters[1 - state.doubleWord]?.join("");
+  if (wasted) return `${state.doubleLetter} isn't in ${other}. Pick another letter to double.`;
+  if (step === 2) return `Now double a letter in ${other}.`;
   return "All set! You can still change anything.";
 }
 
@@ -348,7 +356,7 @@ function renderPlay() {
     <div class="play" style="--n:${Math.max(...puzzle.lengths)}">
       <div class="coach">
         <div class="coach-copy">
-          ${roundLabel()}
+          <div class="coach-top">${roundLabel()}${roundTag(puzzle)}</div>
           <p data-key="${advice}">${advice}</p>
         </div>
         <div class="total">
@@ -365,7 +373,7 @@ function renderPlay() {
             score: board.rowScores[r],
             doubleLetter: state.doubleLetter,
             isDoubleWord: state.doubleWord === r,
-            nudgeDouble: board.step === 2,
+            nudgeDouble: board.step === 1,
             cursor: blank?.row === r ? blank.col : null,
             spots: hintSpots(r),
           }),
@@ -373,7 +381,7 @@ function renderPlay() {
         .join("")}
       ${letterPanel({
         doubleLetter: state.doubleLetter,
-        nudge: board.step === 1,
+        nudge: board.step === 2,
         content: rackMarkup(state.tiles, placed, { doubleLetter: state.doubleLetter }),
       })}
       <div class="tools">
@@ -381,7 +389,7 @@ function renderPlay() {
         <button type="button" data-shuffle data-key="shuffle">${icon("shuffle")}Shuffle</button>
         <button type="button" data-reset data-key="reset" ${placed.size > 1 || !placed.has(null) ? "" : "disabled"}>${icon("reset")}Reset</button>
       </div>
-      <button class="primary" ${board.step === 1 ? "data-pick" : "data-submit"} data-key="submit" type="button" ${board.ready || board.step === 1 ? "" : "disabled"}>${["1 of 3: Spell two words", "2 of 3: Double a letter", "3 of 3: Double a word", `Lock in ${board.total} points`][board.step]}</button>
+      <button class="primary" ${board.step === 2 ? "data-pick" : "data-submit"} data-key="submit" type="button" ${board.ready || board.step === 2 ? "" : "disabled"}>${["1 of 3: Spell two words", "2 of 3: Double a word", "3 of 3: Double a letter", `Lock in ${board.total} points`][board.step]}</button>
     </div>`;
 }
 
@@ -434,8 +442,7 @@ function renderCard() {
         return `<li class="score-row">
           <div class="score-top">
             ${flatDice(puzzle.lengths)}
-            ${puzzle.times === 2 ? `<b class="bonus">Doubles ×2</b>` : ""}
-            ${!state.showBest && mineHere.hints ? `<b class="cost">−${mineHere.hints * 10}%</b>` : ""}
+            <span class="score-tags">${roundTag(puzzle)}${puzzle.times === 2 ? `<b class="bonus">Doubles ×2</b>` : ""}${!state.showBest && mineHere.hints ? `<b class="cost">−${mineHere.hints * 10}%</b>` : ""}</span>
             ${starRow(state.showBest ? 3 : mineHere.stars)}
             <strong data-count data-value="${state.showBest ? mineHere.best : mineHere.score}">${state.showBest ? mineHere.best : mineHere.score}</strong>
           </div>
@@ -555,6 +562,7 @@ function render({ focus = null, drop = null, note = "" } = {}) {
   const screen = { home: renderHome, roll: renderRoll, play: renderPlay, result: renderResult, card: renderCard, practice: renderPractice }[state.view];
   const next = parse(`<main class="shell view-${state.view}">${screen()}</main>`);
   const key = `${state.view}-${state.day}-${state.turn}`;
+  const before = drawn;
   const focusedKey = document.activeElement?.dataset?.key;
 
   if (key === drawn) updateBoard(app, () => morph(app.firstElementChild, next), { drop });
@@ -580,6 +588,9 @@ function render({ focus = null, drop = null, note = "" } = {}) {
     }
   }
   if (state.view === "play") {
+    const swept = Boolean(round().sweep) && readBoard().spelled;
+    if (swept && !state.swept && key === before) confetti(app.querySelector("[data-panel]"), 60);
+    state.swept = swept;
     const { rows, doubleLetter, doubleWord, hints, answer } = state;
     saveRound(state.day, roundIndex(), round().code, { board: { rows, doubleLetter, doubleWord, hints, answer } });
   }

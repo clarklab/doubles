@@ -43,7 +43,7 @@ export function wordCard({ row, slots, status, score, doubleLetter, isDoubleWord
         .map((tile, col) => {
           const spot = spots.includes(col);
           return tile
-            ? `<div class="slot filled${spot ? " is-spot" : ""}" data-slot="${row}-${col}">${tileMarkup(tile, { doubleLetter, label: `, in word ${row + 1}. Take back` })}</div>`
+            ? `<div class="slot filled${spot ? " is-spot" : ""}" data-slot="${row}-${col}">${tileMarkup(tile, { doubleLetter: isDoubleWord ? null : doubleLetter, label: `, in word ${row + 1}. Take back` })}</div>`
             : `<button type="button" class="slot${cursor === col ? " is-next" : ""}${spot ? " is-spot" : ""}" data-slot="${row}-${col}" data-key="slot-${row}-${col}" aria-label="Word ${row + 1}, blank ${col + 1}${cursor === col ? ", next" : ""}${spot ? ", your double letter goes here" : ""}"></button>`;
         })
         .join("")}</div>
@@ -97,10 +97,12 @@ export function starRow(stars, isNew = false) {
 
 /** Two finished words side by side, with both doubles marked. */
 export function wordPair({ words, doubleLetter, doubleWord }, key) {
+  // Rounds saved before the doubles had to be in different words may have both in one.
+  const letterRow = words[1 - doubleWord].includes(doubleLetter) ? 1 - doubleWord : doubleWord;
   return `<div class="pair" data-key="${key}">${words
     .map(
       (word, r) => `<span class="pair-word${r === doubleWord ? " is-double" : ""}" role="img" aria-label="${word}${r === doubleWord ? ", doubled" : ""}">${[...word]
-        .map((letter) => staticTile(letter, doubleLetter))
+        .map((letter) => staticTile(letter, r === letterRow ? doubleLetter : null))
         .join("")}${r === doubleWord ? `<b class="badge">×2</b>` : ""}</span>`,
     )
     .join("")}</div>`;

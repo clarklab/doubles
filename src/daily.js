@@ -4,13 +4,20 @@ import { DAYS } from "./puzzles.js";
 
 const FIRST_DAY = dayNumber(new Date(2026, 11, 28)); // a Monday, so each week of the schedule is Monday to Sunday
 
+// This day was already being played when themes and clean sweeps arrived, so it keeps its puzzles.
+const KEPT = { [dayNumber(new Date(2026, 11, 30))]: ["GSNIXIFK3", "PEHDDUSRE4", "IORFYTFEAC6"] };
+
+/** A round is a puzzle code, with "Theme:" in front of it when it has one. */
+export function readRound(text) {
+  const [code, theme = ""] = text.split(":").reverse();
+  const puzzle = readPuzzle(code);
+  return { code, theme, ...puzzle, times: puzzle.lengths[0] === puzzle.lengths[1] ? 2 : 1 };
+}
+
 /** The three rounds for a day. Matching dice make a round worth double. */
 export function roundsFor(day) {
   const index = (((day - FIRST_DAY) % DAYS.length) + DAYS.length) % DAYS.length;
-  return DAYS[index].map((code) => {
-    const puzzle = readPuzzle(code);
-    return { code, ...puzzle, times: puzzle.lengths[0] === puzzle.lengths[1] ? 2 : 1 };
-  });
+  return (KEPT[day] ?? DAYS[index]).map(readRound);
 }
 
 /** Monday to Sunday of the week `day` is in, as day numbers. */

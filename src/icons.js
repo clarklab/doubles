@@ -18,10 +18,12 @@ import reset from "@material-symbols/svg-700/rounded/restart_alt.svg?raw";
 import share from "@material-symbols/svg-700/rounded/ios_share.svg?raw";
 import shuffle from "@material-symbols/svg-700/rounded/shuffle.svg?raw";
 import star from "@material-symbols/svg-700/rounded/star-fill.svg?raw";
+import sweep from "@material-symbols/svg-700/rounded/cleaning_services-fill.svg?raw";
 import text from "@material-symbols/svg-700/rounded/notes.svg?raw";
+import theme from "@material-symbols/svg-700/rounded/palette-fill.svg?raw";
 import word from "@material-symbols/svg-700/rounded/looks_two.svg?raw";
 
-const ICONS = { back, check, chevron, close, copy, download, fire, help, hint, letter, pause, place, play, practice, replay, reset, share, shuffle, star, text, word };
+const ICONS = { back, check, chevron, close, copy, download, fire, help, hint, letter, pause, place, play, practice, replay, reset, share, shuffle, star, sweep, text, theme, word };
 
 /** The outline alone, on a 960 square whose top is at -960. For drawing on a canvas. */
 export const iconPath = (name) => ICONS[name].match(/ d="([^"]+)"/)[1];

@@ -13,13 +13,16 @@ export function letterScore(letter, doubleLetter) {
   return letter === doubleLetter ? base * 2 : base;
 }
 
-/** Letters double first, then the chosen word. Empty blanks ("") score 0. */
+/**
+ * The score of each word and of both together. `rows` holds letters, with "" for a blank.
+ * One word can be doubled. The doubled letter counts twice only in the other word, so the two doubles compete.
+ */
 export function scoreRows(rows, doubleLetter, doubleWord) {
-  const rowScores = rows.map((letters, index) => {
-    const raw = letters.reduce((sum, letter) => sum + letterScore(letter, doubleLetter), 0);
-    return index === doubleWord ? raw * 2 : raw;
+  const rowScores = rows.map((row, r) => {
+    const letters = row.reduce((sum, letter) => sum + letterScore(letter, r === doubleWord ? null : doubleLetter), 0);
+    return r === doubleWord ? letters * 2 : letters;
   });
-  return { rowScores, total: rowScores.reduce((sum, n) => sum + n, 0) };
+  return { rowScores, total: rowScores.reduce((sum, score) => sum + score, 0) };
 }
 
 export function parseDictionary(text) {
@@ -54,9 +57,12 @@ export function dayNumber(date = new Date()) {
   return Math.round(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
 }
 
-/** Read a puzzle code: the tiles, then the length of the first word. One tile is always spare. */
+/**
+ * Read a puzzle code: the tiles, then the length of the first word. One tile is spare,
+ * unless the code ends in "!". That is a clean sweep, where every letter has to be used.
+ */
 export function readPuzzle(code) {
-  const tiles = code.slice(0, -1);
-  const first = Number(code.at(-1));
-  return { tiles, lengths: [first, tiles.length - SPARE_TILES - first] };
+  const sweep = code.endsWith("!");
+  const [, tiles, first] = code.match(/^([A-Z]+)(\d)/);
+  return { tiles, lengths: [Number(first), tiles.length - (sweep ? 0 : SPARE_TILES) - first], sweep };
 }
