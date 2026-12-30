@@ -40,14 +40,23 @@ Netlify deploys from `main`. The build command is `npm run build` and the publis
 The line at the top of the board always says what to do next.
 
 1. Tap letters to spell two words. Each letter goes into the outlined blank, and tapping a placed letter takes it back. Dragging works, and so does typing on a keyboard. Each word says straight away whether it counts.
-2. When both words are good, the rack turns into a letter picker. Pick one letter to double.
+2. Pick one letter to double. The "Double a letter" tab is always one tap from the rack, and opens by itself once both words are good.
 3. Tap ×2 beside one word to double it, then tap "See my score".
+
+Both doubles can be marked, moved or removed at any time, even before the words are done. Tapping a marked double again removes it.
 
 Hint makes one correct move toward the closest best answer. After scoring, you can go back to the same board to improve it, or reveal the best answer.
 
 The home screen and the ? button both show the same animated guide. It is drawn with the game's own board markup (`src/view.js`), can be paused, and stays still when the device asks for reduced motion.
 
 The browser's Back button steps from the score to the board to the home screen, and refreshing keeps your place.
+
+## Brand and motion
+
+- The logo is a yellow and a pink circle that overlap and share one grin, beside the name in Outfit Bold. `src/brand.js` draws both. On the board the same face smiles, cheers for a good word and frowns at one that isn't in the list.
+- Yellow is the brand colour. Blue always means the double letter and pink the double word.
+- `src/motion.js` holds the board animation. `updateBoard` compares the board before and after a change and animates the difference, for both the game and the guide. `src/morph.js` updates the page in place so transitions aren't cut off.
+- Animation never blocks a tap, and is switched off when the device asks for reduced motion.
 
 ## Puzzles and word list
 
