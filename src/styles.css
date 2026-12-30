@@ -267,6 +267,12 @@ button.tile:active, .tile.is-pressed { scale: .9; }
 .coach { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 66px; }
 .coach p { animation: speak .32s var(--spring); }
 @keyframes speak { from { opacity: 0; transform: translateX(-10px) scale(.96); } }
+.tag { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px 4px 7px; border-radius: 99px; background: var(--sun); color: var(--ink); font-size: 13px; font-weight: 800; line-height: 1.2; white-space: nowrap; }
+.tag .mi { width: 15px; height: 15px; }
+.tag.is-sweep { background: #d8f2e0; color: #0f5a2f; }
+.rolled .tag { padding: 7px 14px 7px 11px; font-size: 17px; }
+.rolled .tag .mi { width: 20px; height: 20px; }
+.coach-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .coach-copy { flex: 1; display: grid; gap: 2px; }
 .coach p { font-size: 18px; font-weight: 800; line-height: 1.2; letter-spacing: -0.025em; text-wrap: balance; }
 .total { text-align: right; }
@@ -571,6 +577,7 @@ dialog.sheet .primary { margin-top: 0; }
 .score-row .pair { justify-content: flex-start; }
 .score-top { display: flex; align-items: center; gap: 8px; }
 .score-top > strong { min-width: 38px; text-align: right; font-size: 24px; line-height: 1; font-variant-numeric: tabular-nums; }
+.score-tags { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px 6px; }
 .score-top .stars { margin-left: auto; }
 .score-top .flat-die { width: 28px; height: 28px; padding: 4px; border-radius: 8px; }
 .score-top .flat-die i { width: 5px; height: 5px; }
@@ -582,10 +589,14 @@ dialog.sheet .primary { margin-top: 0; }
 
 
 @media (max-width: 350px) {
-  .score-top { gap: 5px; }
+  .score-top { flex-wrap: wrap; gap: 5px; }
+  .score-tags { order: 1; flex-basis: 100%; }
+  .score-tags:empty { display: none; }
+  .rolled, .rolled[hidden] { gap: 10px; }
+  .rolled .tag { padding: 5px 12px 5px 9px; font-size: 15px; }
   .score-top .stars { gap: 0; }
   .bonus { font-size: 12px; padding: 4px 5px; }
-  .roll { min-height: 390px; gap: 18px; }
+  .roll { min-height: 390px; gap: 10px; }
   .tools button { font-size: 15px; }
   .score-top .cost { font-size: 12px; padding: 4px 5px; }
 }
