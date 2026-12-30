@@ -1,20 +1,25 @@
 import { mountGuide } from "./guide.js";
-import { PUZZLES } from "./puzzles.js";
-import { nextHint, parseDictionary, scoreRows, starsFor, todayPuzzleIndex, VALUES } from "./engine.js";
-import { saveBoard, savedBoard, savedStars, saveStars } from "./storage.js";
+import { dayNumber, nextHint, parseDictionary, scoreRows, starsFor, VALUES } from "./engine.js";
+import { dateLabel, roundsFor, timeToMidnight, weekOf } from "./daily.js";
+import { boardOf, finishDay, hasSeenGuide, isFinished, markGuideSeen, orderFor, resultOf, saveRound, streakOn } from "./storage.js";
+import { diceMarkup, flatDie, preloadDice, rollDice } from "./dice.js";
 import { face, wakeWordmark, wordmark } from "./brand.js";
 import { morph, parse } from "./morph.js";
-import { confetti, enterScreen, updateBoard } from "./motion.js";
+import { confetti, enterScreen, slam, updateBoard } from "./motion.js";
+import { solve } from "./solver.js";
 import { letterPanel, letterPicker, rackMarkup, staticTile, wordCard } from "./view.js";
 
 const app = document.getElementById("app");
 const help = document.getElementById("help");
-const today = todayPuzzleIndex(PUZZLES.length);
 
+// Screens: home, roll, play, result (one round) and card (all three).
 const state = {
   dict: null,
   view: "home",
-  puzzleIndex: today,
+  day: dayNumber(),
+  rounds: [], // today's three rounds, the same for everyone
+  order: [], // the order this player meets them in
+  turn: 0, // 0, 1 or 2: how far through the order
   tiles: [],
   rows: [], // tile ids, or null for a blank
   cursor: null, // the blank the player tapped, as { row, col }
@@ -22,14 +27,22 @@ const state = {
   doubleWord: null,
   tab: "letters", // the bottom panel: "letters" or "double"
   hints: 0,
-  showAnswer: false,
+  note: "", // what the last hint did
+  best: null, // the top answers for this round
+  showBest: false, // the scorecard toggle
 };
-let stopHome = null;
-let drawn = ""; // the screen now in the page, such as "play-3"
+let drawn = ""; // the screen now in the page, such as "play-1"
 
-const puzzle = () => PUZZLES[state.puzzleIndex];
+const roundIndex = () => state.order[state.turn];
+const round = () => state.rounds[roundIndex()];
+const result = (index) => resultOf(state.day, index, state.rounds[index].code);
+const turnsDone = () => state.order.filter((index) => result(index)).length;
 const tileById = (id) => state.tiles.find((tile) => tile.id === id);
 const letterRows = () => state.rows.map((row) => row.map((id) => (id === null ? "" : tileById(id).letter)));
+
+function loadDay(day) {
+  Object.assign(state, { day, rounds: roundsFor(day), order: orderFor(day), tiles: [], showBest: false });
+}
 
 function wordStatus(letters) {
   if (letters.some((letter) => !letter)) return "";
@@ -45,30 +58,30 @@ function readBoard() {
   const wasted = spelled && state.doubleLetter !== null && !letters.flat().includes(state.doubleLetter);
   const hasLetter = state.doubleLetter !== null && !wasted;
   const hasWord = state.doubleWord !== null;
+  const { rowScores, total } = scoreRows(letters, state.doubleLetter, state.doubleWord);
   return {
     letters,
     status,
     spelled,
     wasted,
-    done: [spelled, hasLetter, hasWord],
     ready: spelled && hasLetter && hasWord,
     step: !spelled ? 0 : !hasLetter ? 1 : !hasWord ? 2 : 3,
-    ...scoreRows(letters, state.doubleLetter, state.doubleWord),
+    rowScores,
+    total: total * round().times,
   };
 }
 
-function loadPuzzle(index) {
-  const p = PUZZLES[index];
-  const board = savedBoard(p);
+function loadRound() {
+  const puzzle = round();
+  const board = boardOf(state.day, roundIndex(), puzzle);
   Object.assign(state, {
-    puzzleIndex: index,
-    tiles: [...p.tiles].map((letter, id) => ({ id, letter })),
-    rows: board ? board.rows.map((row) => [...row]) : p.lengths.map((length) => Array(length).fill(null)),
+    tiles: [...puzzle.tiles].map((letter, id) => ({ id, letter })),
+    rows: board ? board.rows.map((row) => [...row]) : puzzle.lengths.map((length) => Array(length).fill(null)),
     cursor: null,
     doubleLetter: board?.doubleLetter ?? null,
     doubleWord: board?.doubleWord ?? null,
     hints: board?.hints ?? 0,
-    showAnswer: false,
+    best: solve(puzzle, state.dict).best,
   });
   showUsefulTab();
 }
@@ -134,18 +147,10 @@ function shuffleTiles() {
   render();
 }
 
-function clearBoard() {
-  state.rows = state.rows.map((row) => row.map(() => null));
-  state.cursor = null;
-  state.doubleLetter = null;
-  state.doubleWord = null;
-  showUsefulTab();
-  render();
-}
-
 function useHint() {
   const letters = letterRows();
-  const hint = nextHint(letters, state.doubleLetter, state.doubleWord, puzzle().best);
+  let note = "";
+  const hint = nextHint(letters, state.doubleLetter, state.doubleWord, state.best);
   if (!hint) return;
   if (hint.type === "tile") {
     const candidates = state.tiles.filter((tile) => tile.letter === hint.letter);
@@ -155,42 +160,90 @@ function useHint() {
       return at && hint.answer.words[at.row][at.col] !== hint.letter;
     });
     placeTile((inRack ?? misplaced).id, hint.row, hint.col);
+    note = `Hint: we put ${hint.letter} in the right place.`;
   } else if (hint.type === "letter") {
     state.doubleLetter = hint.letter;
     state.tab = "double";
+    note = `Hint: ${hint.letter} is the best letter to double.`;
+  } else {
+    state.doubleWord = hint.row;
+    note = `Hint: ${letters[hint.row].join("")} is the best word to double.`;
   }
-  else state.doubleWord = hint.row;
   state.hints += 1;
-  render();
+  render({ note });
 }
 
 /* ---------- Screens ---------- */
 
-function starRow(stars) {
-  return `<span class="pick-stars" aria-hidden="true">${[1, 2, 3].map((n) => `<i class="${n <= stars ? "on" : ""}">★</i>`).join("")}</span>`;
+const STAR = "M12 1.8l3.1 6.5 7.1.9-5.2 4.9 1.3 7.1L12 17.8l-6.3 3.4L7 14.1 1.8 9.2l7.1-.9z";
+
+function starRow(stars, isNew = false) {
+  return `<span class="stars${isNew ? " is-new" : ""}" role="img" aria-label="${stars} of 3 stars">${[1, 2, 3]
+    .map((n) => `<svg viewBox="0 0 24 24" class="${n <= stars ? "on" : ""}" style="--i:${n}"><path d="${STAR}"/></svg>`)
+    .join("")}</span>`;
 }
 
-function playLabel() {
-  const p = PUZZLES[today];
-  if (savedStars(p)) return "Play today's puzzle again";
-  return savedBoard(p)?.rows.flat().some((id) => id !== null) ? "Continue today's puzzle" : "Play today's puzzle";
+const flatDice = (lengths) => `<span class="flat-dice">${flatDie(lengths?.[0], "one")}${flatDie(lengths?.[1], "two")}</span>`;
+
+const FLAME = `<svg class="flame" viewBox="0 0 24 28" aria-hidden="true"><path class="flame-out" d="M12.6 0C13.4 5.6 22 9 22 17.4 22 23.600 17.600 28 12 28S2 23.600 2 17.600C2 13.200 4.600 10.400 6 7.600 7 9.200 7.800 10.200 9 11 10 7.600 9.800 3.600 12.600 0Z"/><path class="flame-in" d="M12.400 13C13 16 17 17.600 17 21.600 17 24.400 14.800 26.400 12 26.400S7 24.400 7 21.800C7 19.200 8.800 18 9.600 16.200 10.400 17 10.800 17.200 11.200 17.400 11.600 16 11.600 14.600 12.400 13Z"/></svg>`;
+
+function streakCard() {
+  const streak = streakOn(state.day);
+  return `<section class="streak${streak ? "" : " is-cold"}">
+    <p class="streak-count">${FLAME}<span>${streak ? `<strong>${streak}</strong> day streak` : "Play today to start a streak"}</span></p>
+    <ol class="week" aria-label="This week">${weekOf(state.day)
+      .map((day, i) => {
+        const done = isFinished(day);
+        return `<li class="${done ? "done" : ""}${day === state.day ? " is-today" : ""}"${day === state.day ? ' aria-current="date"' : ""}><span aria-hidden="true">${"MTWTFSS"[i]}</span><i aria-label="${dateLabel(day)}${done ? ", finished" : ""}">${done ? "✓" : ""}</i></li>`;
+      })
+      .join("")}</ol>
+  </section>`;
 }
+
+const countdown = () => `<p class="countdown">Next game in <strong data-countdown>${timeToMidnight()}</strong></p>`;
 
 function renderHome() {
+  const done = turnsDone();
+  const started = done > 0 || boardOf(state.day, state.order[0], state.rounds[state.order[0]]);
   return `
     <header class="masthead">
       <h1 class="brand" tabindex="-1" aria-label="Doubles">${wordmark()}</h1>
-      <p>Two words. Two doubles. One big score.</p>
+      <p>${done === 3 ? "All done for today!" : "Roll the dice. Spell two words."}</p>
     </header>
-    <button class="primary" data-play="${today}" type="button">${playLabel()}</button>
-    <section aria-label="How to play" data-guide></section>
-    <nav class="more" aria-label="All puzzles">
-      <h2>All puzzles</h2>
-      <div class="puzzle-pick">${PUZZLES.map((p, i) => {
-        const stars = savedStars(p);
-        return `<button class="pick${i === today ? " today" : ""}" data-play="${i}" type="button" aria-label="Puzzle ${p.id}${i === today ? ", today" : ""}${stars ? `, ${stars} of 3 stars` : ""}">${p.id}${starRow(stars)}</button>`;
-      }).join("")}</div>
-    </nav>`;
+    <ol class="today" aria-label="Today's rounds">${state.order
+      .map((index, turn) => {
+        const played = result(index);
+        return `<li class="${played ? "done" : turn === done ? "now" : ""}">
+          <span class="today-name">Round ${turn + 1}</span>
+          ${flatDice(played && state.rounds[index].lengths)}
+          ${starRow(played?.stars ?? 0)}
+        </li>`;
+      })
+      .join("")}</ol>
+    <button class="primary big" data-start data-key="start" type="button">${done === 3 ? "See my scorecard" : started ? "Keep playing" : "Play today's game"}</button>
+    ${streakCard()}
+    ${done === 3 ? countdown() : `<button class="link" data-help type="button">How to play</button>`}`;
+}
+
+const gameBar = (title) => `<header class="bar">
+  <button class="icon" data-home data-key="home" type="button" aria-label="Back to home">←</button>
+  ${title}
+  <button class="icon" data-help data-key="help" type="button" aria-label="How to play">?</button>
+</header>`;
+
+function renderRoll() {
+  const { lengths, times } = round();
+  return `
+    ${gameBar(`<h1 tabindex="-1">Round ${state.turn + 1} of 3</h1>`)}
+    <div class="roll" data-roll>
+      <p class="shout" data-shout>Doubles!</p>
+      ${diceMarkup(lengths)}
+      <div class="rolled" data-rolled hidden>
+        <p class="roll-names">${lengths.map((n, i) => `<span class="is-${["one", "two"][i]}"><strong>${n}</strong> letters</span>`).join("")}</p>
+        <p class="roll-say" role="status">${times === 2 ? "This whole round is worth double!" : `Spell a ${lengths[0]}-letter word and a ${lengths[1]}-letter word.`}</p>
+      </div>
+    </div>
+    <button class="primary big" data-go data-key="go" type="button" disabled>Rolling…</button>`;
 }
 
 function coachMood({ status, step }) {
@@ -199,6 +252,7 @@ function coachMood({ status, step }) {
 }
 
 function coachText({ step, status, letters, wasted }) {
+  if (state.note) return state.note;
   const bad = status.indexOf("bad");
   if (bad !== -1) return `${letters[bad].join("")} isn't in our list. Tap a letter to undo.`;
   if (step === 0 && state.tab === "double") return "Pick a letter to double. You can change it later.";
@@ -206,30 +260,23 @@ function coachText({ step, status, letters, wasted }) {
   if (wasted) return `${state.doubleLetter} isn't in your words. Pick another letter to double.`;
   if (step === 1) return "Pick a letter to double.";
   if (step === 2) return "Tap ×2 next to the word to double.";
-  return "All set. See your score, or change anything.";
+  return "All set! You can still change anything.";
 }
 
 function renderPlay() {
-  const p = puzzle();
+  const puzzle = round();
   const board = readBoard();
   const blank = nextBlank();
   const placed = new Set(state.rows.flat());
   const advice = coachText(board);
-  const pickable = [...new Set(board.spelled ? board.letters.flat() : p.tiles)];
+  const pickable = [...new Set(board.spelled ? board.letters.flat() : puzzle.tiles)];
   return `
-    <header class="bar">
-      <button class="icon" data-home data-key="home" type="button" aria-label="Back to all puzzles">←</button>
-      <h1 tabindex="-1">Puzzle ${p.id}</h1>
-      <button class="icon" data-help data-key="help" type="button" aria-label="How to play">?</button>
-    </header>
-    <div class="play" style="--n:${Math.max(...p.lengths)}">
+    ${gameBar(`<h1 tabindex="-1">Round ${state.turn + 1} of 3</h1>`)}
+    <div class="play" style="--n:${Math.max(...puzzle.lengths)}">
       <div class="coach">
         <span class="coach-face">${face(coachMood(board))}</span>
-        <div class="coach-copy">
-          <div class="progress" aria-hidden="true">${[0, 1, 2].map((i) => `<i class="${board.done[i] ? "done" : i === board.step ? "now" : ""}"></i>`).join("")}</div>
-          <p data-key="${advice}">${advice}</p>
-        </div>
-        <div class="total"><span>Score</span><strong data-total data-count data-value="${board.total}">${board.total}</strong></div>
+        <p class="coach-copy" data-key="${advice}">${advice}</p>
+        <div class="total"><span class="${puzzle.times === 2 ? "is-bonus" : ""}">${puzzle.times === 2 ? "Doubles ×2" : "Score"}</span><strong data-total data-count data-value="${board.total}">${board.total}</strong></div>
       </div>
       ${state.rows
         .map((row, r) =>
@@ -255,88 +302,153 @@ function renderPlay() {
             : rackMarkup(state.tiles, placed, { doubleLetter: state.doubleLetter }),
       })}
       <div class="tools">
-        <button type="button" data-hint data-key="hint" ${nextHint(board.letters, state.doubleLetter, state.doubleWord, p.best) ? "" : "disabled"}>Hint</button>
+        <button type="button" data-hint data-key="hint" ${nextHint(board.letters, state.doubleLetter, state.doubleWord, state.best) ? "" : "disabled"}>Hint</button>
         <button type="button" data-shuffle data-key="shuffle" ${state.tab === "double" ? "disabled" : ""}>Shuffle</button>
-        <button type="button" data-clear data-key="clear" ${placed.size > 1 || !placed.has(null) || state.doubleLetter || state.doubleWord !== null ? "" : "disabled"}>Clear</button>
       </div>
-      <button class="primary" data-submit data-key="submit" type="button" ${board.ready ? "" : "disabled"}>See my score</button>
+      <button class="primary" data-submit data-key="submit" type="button" ${board.ready ? "" : "disabled"}>${["1 of 3: Spell two words", "2 of 3: Double a letter", "3 of 3: Double a word", `Lock in ${board.total} points`][board.step]}</button>
     </div>`;
 }
 
-function answerRows(words, doubleLetter, doubleWord) {
-  const rows = words.map((word) => [...word]);
-  const { rowScores } = scoreRows(rows, doubleLetter, doubleWord);
-  return `<div class="answer">${rows
+/** Two finished words side by side, with both doubles marked. */
+function wordPair({ words, doubleLetter, doubleWord }, key) {
+  return `<div class="pair" data-key="${key}">${words
     .map(
-      (letters, r) => `<div class="answer-row${r === doubleWord ? " is-double" : ""}">
-        <div class="answer-tiles" role="img" aria-label="${words[r]}${r === doubleWord ? ", doubled" : ""}">${letters.map((letter) => staticTile(letter, doubleLetter)).join("")}</div>
-        ${r === doubleWord ? `<span class="badge">×2</span>` : ""}
-        <strong>${rowScores[r]}</strong>
-      </div>`,
+      (word, r) => `<span class="pair-word${r === doubleWord ? " is-double" : ""}" role="img" aria-label="${word}${r === doubleWord ? ", doubled" : ""}">${[...word]
+        .map((letter) => staticTile(letter, doubleLetter))
+        .join("")}${r === doubleWord ? `<b class="badge">×2</b>` : ""}</span>`,
     )
     .join("")}</div>`;
 }
 
 function renderResult() {
-  const p = puzzle();
-  const { letters, total } = readBoard();
-  const stars = starsFor(total, p.score);
-  const isBest = stars === 3;
-  const next = (state.puzzleIndex + 1) % PUZZLES.length;
+  const played = result(roundIndex());
+  const { stars, score, best } = played;
   return `
-    <header class="bar">
-      <button class="icon" data-home type="button" aria-label="Back to all puzzles">←</button>
-      <span class="bar-title">Puzzle ${p.id}</span>
-      <span class="icon-gap"></span>
-    </header>
+    ${gameBar(`<span class="bar-title">Round ${state.turn + 1} of 3</span>`)}
     <section class="result">
-      <div class="result-face mood-${stars}">${face(["smile", "happy", "wow"][stars - 1])}</div>
-      <div class="stars${state.showAnswer ? "" : " is-new"}" role="img" aria-label="${stars} of 3 stars">${[1, 2, 3]
-        .map((n) => `<svg viewBox="0 0 24 24" class="${n <= stars ? "on" : ""}" style="--i:${n}"><path d="M12 1.8l3.1 6.5 7.1.9-5.2 4.9 1.3 7.1L12 17.8l-6.3 3.4L7 14.1 1.8 9.2l7.1-.9z"/></svg>`)
-        .join("")}</div>
-      <h1 tabindex="-1">${["Good start!", "So close!", "Best possible score!"][stars - 1]}</h1>
-      <p class="result-line"><strong data-count-in data-value="${total}">${total}</strong> ${isBest ? "points" : `out of ${p.score} points`}</p>
-      ${state.hints ? `<p class="soft">${state.hints} hint${state.hints === 1 ? "" : "s"} used</p>` : ""}
+      <div class="result-face">${face(["smile", "happy", "wow"][stars - 1])}</div>
+      ${starRow(stars, true)}
+      <h1 tabindex="-1">${["Nice work!", "So close!", "Perfect!"][stars - 1]}</h1>
+      <p class="result-line"><strong data-count-in data-value="${score}">${score}</strong> points</p>
+      ${wordPair(played, "round")}
+      <p class="soft">${stars === 3 ? "That's the best possible score." : `The best possible score was ${best}.`}</p>
     </section>
-    <section class="reveal"><h2>Your words</h2>${answerRows(letters.map((row) => row.join("")), state.doubleLetter, state.doubleWord)}</section>
-    ${
-      isBest || state.showAnswer
-        ? `<section class="reveal" data-answer>${
-            isBest ? "" : `<h2 tabindex="-1">Best answer</h2>${answerRows(p.best[0].words, p.best[0].doubleLetter, p.best[0].doubleWord)}`
-          }<p class="tip">${p.tip}</p></section>`
-        : ""
-    }
-    <div class="result-actions">
-      ${isBest ? "" : `<button class="primary" data-improve type="button">Try to beat ${total}</button>`}
-      <button class="${isBest ? "primary" : "ghost"}" data-play="${next}" type="button">Next puzzle</button>
-      ${isBest || state.showAnswer ? "" : `<button class="link" data-reveal type="button">Show the best answer</button>`}
-    </div>`;
+    <button class="primary big" data-next data-key="next" type="button">${turnsDone() === 3 ? "See my scorecard" : "Next round"}</button>`;
 }
 
-function render({ focus = null, drop = null } = {}) {
-  const screen = { home: renderHome, play: renderPlay, result: renderResult }[state.view];
+const sum = (list, key) => list.reduce((total, item) => total + item[key], 0);
+
+function renderCard() {
+  const played = state.rounds.map((_, index) => result(index));
+  const mine = sum(played, "score");
+  const best = sum(played, "best");
+  const shown = state.showBest ? best : mine;
+  const which = state.showBest ? "best" : "mine";
+  const tab = (name, label) => `<button type="button" data-show="${name}" data-key="show-${name}" aria-pressed="${which === name}">${label}</button>`;
+  return `
+    ${gameBar(`<h1 tabindex="-1">${dateLabel(state.day)}</h1>`)}
+    <section class="card-total">
+      <strong data-total data-count data-count-in data-value="${shown}">${shown}</strong>
+      <span data-key="${which}">${state.showBest ? "best possible" : `out of ${best} points`}</span>
+    </section>
+    <div class="tabs${state.showBest ? " is-right" : ""}" role="group" aria-label="Show">${tab("mine", "My words")}${tab("best", "Best words")}</div>
+    <ol class="score-rows">${state.rounds
+      .map((puzzle, index) => {
+        const mineHere = played[index];
+        return `<li class="score-row">
+          <div class="score-top">
+            ${flatDice(puzzle.lengths)}
+            ${puzzle.times === 2 ? `<b class="bonus">Doubles ×2</b>` : ""}
+            ${starRow(state.showBest ? 3 : mineHere.stars)}
+            <strong data-count data-value="${state.showBest ? mineHere.best : mineHere.score}">${state.showBest ? mineHere.best : mineHere.score}</strong>
+          </div>
+          ${wordPair(state.showBest ? mineHere.answer : mineHere, which)}
+        </li>`;
+      })
+      .join("")}</ol>
+    <p class="card-streak">${FLAME}<span><strong>${streakOn(state.day)}</strong> day streak</span></p>
+    <button class="primary big" data-share data-key="share" type="button">Share my score</button>
+    ${countdown()}`;
+}
+
+/** Rounds are always listed in the same order here, so friends can compare line by line. */
+function shareText() {
+  const played = state.rounds.map((_, index) => result(index));
+  const hints = sum(played, "hints");
+  return [
+    `Doubles, ${dateLabel(state.day)}`,
+    ...state.rounds.map(({ lengths, times }, i) => `🎲 ${lengths.join("+")} ${"⭐".repeat(played[i].stars)} ${played[i].score}${times === 2 ? " (Doubles!)" : ""}`),
+    `${sum(played, "score")} out of ${sum(played, "best")}`,
+    `🔥 ${streakOn(state.day)} day streak${hints ? ` · ${hints} hint${hints === 1 ? "" : "s"}` : ""}`,
+    location.origin,
+  ].join("\n");
+}
+
+async function share(button) {
+  const text = shareText();
+  try {
+    // Phones get the share sheet. Computers copy.
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+      await navigator.share({ text });
+      return;
+    }
+    await navigator.clipboard.writeText(text);
+    button.textContent = "Copied! Now paste it to a friend";
+  } catch (error) {
+    if (error.name === "AbortError") return; // closed the share sheet
+    button.textContent = "Sharing didn't work here";
+  }
+  setTimeout(() => {
+    button.textContent = "Share my score";
+  }, 2500);
+}
+
+/** Roll, then show what came up. Matching dice get the full celebration. */
+async function playRoll(screen) {
+  const { lengths, times } = round();
+  const area = screen.querySelector("[data-roll]");
+  const cheer = await rollDice(area, lengths);
+  if (!screen.isConnected) return;
+  if (times === 2) {
+    area.classList.add("is-doubles");
+    slam(area.querySelector("[data-shout]"));
+    cheer();
+    confetti(area.querySelector(".dice"), 110);
+    buzz([30, 40, 30, 40, 90]);
+  } else buzz(20);
+  area.querySelector("[data-rolled]").hidden = false;
+  const go = screen.querySelector("[data-go]");
+  go.disabled = false;
+  go.textContent = "Let's go";
+  if (!help.open) go.focus({ preventScroll: true });
+}
+
+/** `note` replaces the coach's advice until the next change. */
+function render({ focus = null, drop = null, note = "" } = {}) {
+  state.note = note;
+  const screen = { home: renderHome, roll: renderRoll, play: renderPlay, result: renderResult, card: renderCard }[state.view];
   const next = parse(`<main class="shell view-${state.view}">${screen()}</main>`);
-  const key = `${state.view}-${state.puzzleIndex}`;
+  const key = `${state.view}-${state.day}-${state.turn}`;
   const focusedKey = document.activeElement?.dataset?.key;
 
   if (key === drawn) updateBoard(app, () => morph(app.firstElementChild, next), { drop });
   else {
     drawn = key;
-    stopHome?.();
-    stopHome = null;
     app.replaceChildren(next);
     document.body.dataset.view = state.view;
     enterScreen(next, state.view);
-    if (state.view === "home") {
-      stopHome = mountGuide(app.querySelector("[data-guide]"));
-      wakeWordmark(app);
-    }
+    if (state.view === "home") wakeWordmark(app);
+    if (state.view === "roll") playRoll(next);
     if (state.view === "result") {
-      const stars = starsFor(readBoard().total, puzzle().score);
+      const { stars } = result(roundIndex());
       if (stars > 1) setTimeout(() => confetti(next.querySelector(".stars"), stars === 3 ? 90 : 26), 480);
     }
+    if (state.view === "card") setTimeout(() => confetti(next.querySelector(".card-total"), 60), 350);
   }
-  if (state.view === "play") saveBoard(puzzle(), state);
+  if (state.view === "play") {
+    const { rows, doubleLetter, doubleWord, hints } = state;
+    saveRound(state.day, roundIndex(), round().code, { board: { rows, doubleLetter, doubleWord, hints } });
+  }
 
   // A tile that moved is a new element, so hand keyboard focus on to it.
   const target = focus ? app.querySelector(focus) : focusedKey && app.querySelector(`[data-key="${CSS.escape(focusedKey)}"]`);
@@ -348,28 +460,85 @@ function buzz(ms = 8) {
   navigator.vibrate?.(ms);
 }
 
-/** Draw the screen a history entry describes. Used by our buttons, Back, Forward and refresh. */
-function showEntry(entry, { focus = "h1" } = {}) {
+function show(view, { focus = "h1" } = {}) {
   if (help.open) help.close();
-  const { view = "home", index = today } = entry ?? {};
-  if (view !== "home" && (state.puzzleIndex !== index || !state.tiles.length)) loadPuzzle(index);
-  state.view = view === "result" && !readBoard().ready ? "play" : view;
-  if (state.view === "result") saveStars(puzzle(), starsFor(readBoard().total, puzzle().score));
+  state.view = view;
   render({ focus });
   scrollTo(0, 0);
 }
 
-/** Each screen gets a history entry, so the browser's Back works. `depth` counts steps from home. */
-function goTo(view, index = state.puzzleIndex) {
-  const entry = { view, index, depth: (history.state?.depth ?? 0) + 1 };
-  history.pushState(entry, "");
-  showEntry(entry);
+function showHome(options) {
+  if (dayNumber() !== state.day || !state.rounds.length) loadDay(dayNumber());
+  state.turn = Math.min(2, turnsDone());
+  show("home", options);
+}
+
+/** Pick up wherever today's game is: a roll, a board in progress or the scorecard. */
+function showGame(options) {
+  const done = turnsDone();
+  if (done === 3) {
+    show("card", options);
+    return;
+  }
+  state.turn = done;
+  loadRound();
+  show(boardOf(state.day, roundIndex(), round()) ? "play" : "roll", options);
+}
+
+// Home is one history entry and the game is the next, so the browser's Back always goes home.
+function startGame() {
+  if (dayNumber() !== state.day) loadDay(dayNumber());
+  if (!hasSeenGuide()) {
+    openHelp(startGame);
+    return;
+  }
+  history.pushState({ game: true, day: state.day }, "");
+  showGame();
 }
 
 function goHome() {
-  const depth = history.state?.depth ?? 0;
-  if (depth) history.go(-depth);
-  else showEntry(null);
+  if (history.state?.game) history.back();
+  else showHome();
+}
+
+function showEntry(options) {
+  const entry = history.state;
+  if (entry?.game && entry.day === state.day) showGame(options);
+  else showHome(options);
+}
+
+/** Lock the round in. Each round is played once, so everyone's scores compare fairly. */
+function finishRound() {
+  const { ready, letters, total } = readBoard();
+  if (!ready) return;
+  const best = state.best[0];
+  const bestScore = scoreRows(best.words.map((word) => [...word]), best.doubleLetter, best.doubleWord).total * round().times;
+  saveRound(state.day, roundIndex(), round().code, {
+    result: {
+      words: letters.map((row) => row.join("")),
+      doubleLetter: state.doubleLetter,
+      doubleWord: state.doubleWord,
+      score: total,
+      best: bestScore,
+      stars: starsFor(total, bestScore),
+      hints: state.hints,
+      answer: best,
+    },
+  });
+  if (turnsDone() === 3) finishDay(state.day);
+  buzz(20);
+  show("result");
+}
+
+/** Keep the countdown right, and move on to the new game at midnight. */
+function tick() {
+  if (dayNumber() !== state.day && (state.view === "home" || state.view === "card")) {
+    if (history.state?.game) history.replaceState(null, "");
+    showHome({ focus: null });
+    return;
+  }
+  const el = app.querySelector("[data-countdown]");
+  if (el) el.textContent = timeToMidnight();
 }
 
 /* ---------- Drag ---------- */
@@ -471,19 +640,18 @@ function onClick(event) {
   const el = event.target.closest("button");
   if (!el || el.closest("[data-guide]")) return;
   const { dataset } = el;
-  if (dataset.play !== undefined) {
-    goTo("play", Number(dataset.play));
-  } else if (dataset.home !== undefined) goHome();
+  if (dataset.start !== undefined) startGame();
+  else if (dataset.home !== undefined) goHome();
   else if (dataset.help !== undefined) openHelp();
-  else if (dataset.submit !== undefined) goTo("result");
-  else if (dataset.improve !== undefined) history.back();
-  else if (dataset.reveal !== undefined) {
-    state.showAnswer = true;
-    render({ focus: "[data-answer] h2" });
-    app.querySelector("[data-answer]").scrollIntoView({ block: "nearest" });
+  else if (dataset.go !== undefined) show("play");
+  else if (dataset.submit !== undefined) finishRound();
+  else if (dataset.next !== undefined) showGame();
+  else if (dataset.share !== undefined) share(el);
+  else if (dataset.show) {
+    state.showBest = dataset.show === "best";
+    render();
   } else if (dataset.hint !== undefined) useHint();
   else if (dataset.shuffle !== undefined) shuffleTiles();
-  else if (dataset.clear !== undefined) clearBoard();
   else if (dataset.tile !== undefined) tapTile(Number(dataset.tile)); // keyboard: pointer taps end in endDrag
   else if (dataset.slot) {
     const [row, col] = dataset.slot.split("-").map(Number);
@@ -522,9 +690,18 @@ function onKeyDown(event) {
   }
 }
 
-function openHelp() {
+/** Show the guide. `then` runs when it closes. */
+function openHelp(then) {
   const stop = mountGuide(help.querySelector("[data-guide]"));
-  help.addEventListener("close", stop, { once: true });
+  help.addEventListener(
+    "close",
+    () => {
+      stop();
+      markGuideSeen();
+      then?.();
+    },
+    { once: true },
+  );
   help.showModal();
 }
 
@@ -541,8 +718,12 @@ async function boot() {
   help.addEventListener("click", (event) => {
     if (event.target === help) help.close();
   });
-  window.addEventListener("popstate", (event) => showEntry(event.state));
-  showEntry(history.state, { focus: null });
+  window.addEventListener("popstate", () => showEntry());
+  document.addEventListener("visibilitychange", () => document.hidden || tick());
+  setInterval(tick, 15000);
+  loadDay(dayNumber());
+  showEntry({ focus: null });
+  preloadDice();
 }
 
 boot().catch((error) => {

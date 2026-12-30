@@ -1,6 +1,6 @@
 # Doubles
 
-A mobile-first daily word game. Each puzzle has two words to spell, 3 to 6 letters each. Tap letters into place, double one letter and one word, and chase the best score.
+A mobile-first daily word game. Every day has three quick rounds. Two dice roll to set the word lengths, you spell the two words, double one letter and one word, and chase the best score. Roll the same number twice and the whole round counts double.
 
 ## Run
 
@@ -16,51 +16,50 @@ npm run build
 npm run preview
 ```
 
-Check the puzzles, work out every best answer and rewrite `src/puzzles.js`:
+Check every puzzle, or write a new set and then check it:
 
 ```bash
 npm run verify
+npm run make-puzzles
 ```
 
 ## Deploy
 
 Netlify deploys from `main`. The build command is `npm run build` and the publish directory is `dist`, as set in `netlify.toml`.
 
+## The daily game
+
+- Everyone gets the same three rounds on the same date: one small, one medium and one large. Each player meets them in their own random order, picked once a day and kept.
+- The dice always land on the round's two word lengths. The tumble is random, the result is not.
+- Matching dice make a doubles round, worth double points. There are exactly two each week (Monday to Sunday), on different days, the same for everyone.
+- Each round is scored once and then locked, so scores compare fairly. Hints are allowed and are counted in the shared text.
+- Finishing all three rounds keeps the streak going. The day changes at midnight where the player is.
+- The scorecard lists the rounds in the same order for everyone and switches between "My words" and "Best words".
+
 ## Rules
 
-- Each puzzle has two words. Each word is 3 to 6 letters long.
+- Each word is 3 to 6 letters long and must be in the word list.
 - You get exactly enough tiles for both words, plus one spare. A tile can be used once.
-- Both words must be in the word list.
 - Letters are worth their traditional Scrabble values.
-- The double letter doubles every tile of that letter. The double word then doubles that word's score. Both can apply to the same tile.
-- Your score is the sum of the two words. The best score earns 3 stars, 85% or more earns 2, anything else earns 1.
+- The double letter doubles every tile of that letter. The double word then doubles that word's score. Both can apply to the same tile, and both can be changed at any time before you lock the round in.
+- The best score earns 3 stars, 85% or more earns 2, anything else earns 1.
 
-## Play
+Letters can be tapped, dragged or typed. First-time players see the animated guide before their first roll. It is drawn with the game's own board markup (`src/view.js`) and stays still when the device asks for reduced motion.
 
-The line at the top of the board always says what to do next.
-
-1. Tap letters to spell two words. Each letter goes into the outlined blank, and tapping a placed letter takes it back. Dragging works, and so does typing on a keyboard. Each word says straight away whether it counts.
-2. Pick one letter to double. The "Double a letter" tab is always one tap from the rack, and opens by itself once both words are good.
-3. Tap ×2 beside one word to double it, then tap "See my score".
-
-Both doubles can be marked, moved or removed at any time, even before the words are done. Tapping a marked double again removes it.
-
-Hint makes one correct move toward the closest best answer. After scoring, you can go back to the same board to improve it, or reveal the best answer.
-
-The home screen and the ? button both show the same animated guide. It is drawn with the game's own board markup (`src/view.js`), can be paused, and stays still when the device asks for reduced motion.
-
-The browser's Back button steps from the score to the board to the home screen, and refreshing keeps your place.
+Home is one step in the browser's history and the game is the next, so Back always goes home. Refreshing keeps your place.
 
 ## Brand and motion
 
 - The logo is a yellow and a pink circle that overlap and share one grin, beside the name in Outfit Bold. `src/brand.js` draws both. On the board the same face smiles, cheers for a good word and frowns at one that isn't in the list.
 - Yellow is the brand colour. Blue always means the double letter and pink the double word.
 - `src/motion.js` holds the board animation. `updateBoard` compares the board before and after a change and animates the difference, for both the game and the guide. `src/morph.js` updates the page in place so transitions aren't cut off.
+- `src/dice3d.js` rolls the dice with real physics (cannon-es) and draws them with three.js. It loads in the background from the home screen. Without WebGL the game shows flat dice.
 - Animation never blocks a tap, and is switched off when the device asks for reduced motion.
 
 ## Puzzles and word list
 
-- Puzzles are written in `scripts/puzzles-src.mjs`. `npm run verify` rejects any puzzle that breaks the length or tile rules, or that has fewer than 30 possible solutions.
-- `public/words.txt` holds ordinary 3 to 6 letter words. The 6-letter words are SCOWL size 50 words that also appear in a Scrabble-style list, with slurs left out. A few everyday modern words such as EMAIL and INBOX were added. Obscure Scrabble-only words stay out.
-- Today's puzzle cycles through the 10 boards by local date.
-- Boards in progress and the best stars for each puzzle are saved in the browser (`src/storage.js`). There are no accounts or streaks. Rewriting a puzzle's tiles discards what was saved for it.
+- `src/puzzles.js` holds 8 weeks of days, then repeats. `src/daily.js` maps dates to days, starting on Monday, December 28, 2026.
+- `scripts/make-puzzles.mjs` writes the set. Running it with changed settings changes the puzzles for every date. Every best answer uses only words from `scripts/everyday-words.txt`, and no answer word returns within 9 days.
+- `npm run verify` checks the word lengths, that every puzzle has at least 10 solutions and an everyday best answer, and that every week has two doubles rounds.
+- `public/words.txt` is what the game accepts: ordinary 3 to 6 letter words, with slurs and crude words left out. Obscure Scrabble-only words stay out.
+- Rounds, results and the streak are saved in the browser (`src/storage.js`). There are no accounts.

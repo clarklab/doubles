@@ -1,4 +1,5 @@
 // Markup shared by the game and the animated guide, so the guide always shows the real board.
+import { flatDie } from "./dice.js";
 import { letterScore } from "./engine.js";
 
 function tileFace(letter, doubleLetter) {
@@ -19,17 +20,17 @@ export function tileMarkup(tile, { doubleLetter = null, label = "" } = {}) {
 }
 
 /**
- * One word card: status line, blanks and the ×2 button.
+ * One word card: its die and status line, blanks and the ×2 button.
  * `slots` is an array of tiles or null. `status` is "", "good" or "bad".
  */
 export function wordCard({ row, slots, status, score, doubleLetter, isDoubleWord, nudgeDouble, cursor }) {
   const text = {
-    "": `Word ${row + 1}<span class="soft"> · ${slots.length} letters</span>`,
+    "": `${slots.length}-letter word`,
     good: `<span class="mark" aria-hidden="true">✓</span> Good word`,
-    bad: `<span class="mark" aria-hidden="true">✕</span> Not in our word list`,
+    bad: `<span class="mark" aria-hidden="true">✕</span> Not in our list`,
   }[status];
   return `<div class="card${isDoubleWord ? " is-double" : ""}${status ? ` is-${status}` : ""}" data-card="${row}" data-status="${status}">
-    <div class="card-top"><span class="card-status">${text}</span><span class="card-score"><span data-count data-value="${score}">${score}</span><span class="soft"> pts</span></span></div>
+    <div class="card-top">${flatDie(slots.length, row ? "two" : "one")}<span class="card-status">${text}</span><span class="card-score">${isDoubleWord && score ? `<span class="maths" data-key="maths">${score / 2} × 2 = </span>` : ""}<span data-count data-value="${score}">${score}</span><span class="soft"> pts</span></span></div>
     <div class="card-row">
       <div class="slots">${slots
         .map((tile, col) =>
@@ -69,7 +70,7 @@ export function letterPanel({ tab, doubleLetter, nudge, content }) {
   const button = (name, label) =>
     `<button type="button" data-tab="${name}" data-key="tab-${name}" aria-pressed="${tab === name}"${nudge && name === "double" ? ' class="is-nudged"' : ""}>${label}</button>`;
   return `<section class="panel" data-panel>
-    <div class="tabs is-${tab}" role="group" aria-label="Show">
+    <div class="tabs${tab === "double" ? " is-right" : ""}" role="group" aria-label="Show">
       ${button("letters", "Your letters")}
       ${button("double", doubleLetter ? `Double letter: <b>${doubleLetter}</b>` : "Double a letter")}
     </div>

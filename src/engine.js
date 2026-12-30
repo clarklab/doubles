@@ -1,5 +1,6 @@
 export const MIN_WORD = 3;
 export const MAX_WORD = 6;
+export const SPARE_TILES = 1;
 
 export const VALUES = {
   A: 1, B: 3, C: 3, D: 2, E: 1, F: 4, G: 2, H: 4, I: 1,
@@ -53,7 +54,14 @@ export function nextHint(rows, doubleLetter, doubleWord, best) {
   return null;
 }
 
-export function todayPuzzleIndex(count, date = new Date()) {
-  const day = Math.floor((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - Date.UTC(2026, 0, 1)) / 86400000);
-  return ((day % count) + count) % count;
+/** The player's local date as a whole number of days, so day + 1 is always tomorrow. */
+export function dayNumber(date = new Date()) {
+  return Math.round(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+}
+
+/** Read a puzzle code: the tiles, then the length of the first word. One tile is always spare. */
+export function readPuzzle(code) {
+  const tiles = code.slice(0, -1);
+  const first = Number(code.at(-1));
+  return { tiles, lengths: [first, tiles.length - SPARE_TILES - first] };
 }
