@@ -30,7 +30,7 @@ Netlify deploys from `main`. The build command is `npm run build` and the publis
 
 - Each puzzle has three words of length 2, 3, 4, or 5. Lengths can repeat. Across the 10 puzzles the length mixes change.
 - You always get exactly 10 tiles. Repeated letters are allowed. A tile can be used only once. Unused tiles are allowed when the three words do not need every letter.
-- Every submitted word must be in the common-word dictionary (2–5 letter words).
+- Every submitted word must be in the play dictionary (2–5 letter words).
 - Letter points use traditional Scrabble values.
 - The double letter doubles every tile of that letter, wherever those tiles are placed.
 - The double word doubles that word's score after letter doubles.
@@ -45,7 +45,7 @@ Netlify deploys from `main`. The build command is `npm run build` and the publis
 
 ## Assumptions
 
-- Dictionary: common everyday words of 2–5 letters, kept in `public/words.txt`. Obscure ENABLE entries are left out so ideals and ordinary plays stay readable.
+- Dictionary: ordinary 2–5 letter words from the earlier ENABLE list that also appear in SCOWL size 50, kept in `public/words.txt`. The previous common-word cut is kept, and ordinary missing words such as SMACK are restored. HO is left out. Obscure Scrabble-only entries stay out.
 - Ideal scores are recomputed by `npm run verify` from `scripts/puzzles-src.mjs`.
 - No streaks or accounts.
 - Today's puzzle cycles through the 10 handcrafted boards by local date.

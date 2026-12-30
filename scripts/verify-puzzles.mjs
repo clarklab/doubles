@@ -4,9 +4,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { findIdeal, loadDict } from "./solver.mjs";
 import { PUZZLE_SPECS } from "./puzzles-src.mjs";
+import { scoreRows } from "../src/engine.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dict = loadDict(path.join(root, "public/words.txt"));
+const previousPath = path.join(root, "src/puzzles.js");
+const previous = fs.existsSync(previousPath)
+  ? JSON.parse(fs.readFileSync(previousPath, "utf8").replace(/^[\s\S]*export const PUZZLES = /, "").replace(/;\s*$/, ""))
+  : [];
 
 const puzzles = [];
 let failed = false;
@@ -29,6 +34,16 @@ for (const spec of PUZZLE_SPECS) {
     console.error(`Puzzle ${spec.id}: no valid fill`);
     failed = true;
     continue;
+  }
+  const kept = previous.find((puzzle) => puzzle.id === spec.id)?.ideal;
+  if (kept && kept.score === ideal.score && kept.words.every((word, i) => word.length === spec.lengths[i] && dict.byLen[word.length]?.has(word))) {
+    const scored = scoreRows(kept.words.map((word) => word.split("")), kept.doubleLetter, kept.doubleWord);
+    if (scored.total === ideal.score) {
+      ideal.words = kept.words;
+      ideal.doubleLetter = kept.doubleLetter;
+      ideal.doubleWord = kept.doubleWord;
+      ideal.unused = kept.unused;
+    }
   }
   const dlOnDw = ideal.words[ideal.doubleWord].includes(ideal.doubleLetter);
   console.log(

@@ -9,7 +9,7 @@ export const PUZZLES = [
       3
     ],
     "trap": "CATCH looks like the long word to keep, with TO and KID beside it. CHICK uses both C tiles. Doubling C and making CHICK the double word scores more than CATCH.",
-    "fillCount": 8,
+    "fillCount": 16,
     "ideal": {
       "words": [
         "CHICK",
@@ -31,7 +31,7 @@ export const PUZZLES = [
       5
     ],
     "trap": "TEDDY is the obvious five-letter word, with AM and KID beside it. DADDY puts two D tiles on that row. Doubling D and making DADDY the double word beats TEDDY.",
-    "fillCount": 4,
+    "fillCount": 9,
     "ideal": {
       "words": [
         "ME",
@@ -53,7 +53,7 @@ export const PUZZLES = [
       3
     ],
     "trap": "LOCKS looks like the natural five-letter word. SHOCK keeps the K on the middle row. Doubling K and making SHOCK the double word scores more than a LOCKS line.",
-    "fillCount": 4,
+    "fillCount": 56,
     "ideal": {
       "words": [
         "AM",
@@ -74,17 +74,17 @@ export const PUZZLES = [
       3,
       2
     ],
-    "trap": "BYTE uses the Y and looks like the word to keep. DEBT and KEY score more, and one D can stay unused. Doubling K and making KEY the double word wins.",
-    "fillCount": 11,
+    "trap": "BYTE uses the Y and looks like the word to keep. TYKE and BID score more, and one D can stay unused. Doubling K and making TYKE the double word wins.",
+    "fillCount": 70,
     "ideal": {
       "words": [
-        "DEBT",
-        "KEY",
-        "HI"
+        "TYKE",
+        "BID",
+        "HE"
       ],
       "doubleLetter": "K",
-      "doubleWord": 1,
-      "score": 42,
+      "doubleWord": 0,
+      "score": 43,
       "unused": [
         "D"
       ]
@@ -99,7 +99,7 @@ export const PUZZLES = [
       3
     ],
     "trap": "CATCH looks like the long word to keep, with HE and KID beside it. CHECK uses both C tiles. Doubling C and making CHECK the double word scores more than CATCH.",
-    "fillCount": 3,
+    "fillCount": 17,
     "ideal": {
       "words": [
         "CHECK",
@@ -121,7 +121,7 @@ export const PUZZLES = [
       3
     ],
     "trap": "MATCH looks like the long word to keep, with TO and KID beside it. THICK uses the K. Doubling K and making THICK the double word scores more than MATCH.",
-    "fillCount": 8,
+    "fillCount": 11,
     "ideal": {
       "words": [
         "THICK",
@@ -143,7 +143,7 @@ export const PUZZLES = [
       5
     ],
     "trap": "LOCKS looks like the natural five-letter word, with AM and HOT beside it. SHOCK keeps the K on that row. Doubling K and making SHOCK the double word beats LOCKS.",
-    "fillCount": 4,
+    "fillCount": 54,
     "ideal": {
       "words": [
         "AM",
@@ -165,7 +165,7 @@ export const PUZZLES = [
       4
     ],
     "trap": "JAIL and BACK look like the two solid words, with MY between them. JACK and MAIL use the J and the L more tightly. Doubling J and making JACK the double word beats JAIL.",
-    "fillCount": 4,
+    "fillCount": 10,
     "ideal": {
       "words": [
         "JACK",
@@ -187,7 +187,7 @@ export const PUZZLES = [
       4
     ],
     "trap": "JOIN and BACK look like the two solid words, with AT between them. JACK and BOAT spend the letters better. Doubling J and making JACK the double word beats JOIN.",
-    "fillCount": 4,
+    "fillCount": 16,
     "ideal": {
       "words": [
         "JACK",
@@ -209,7 +209,7 @@ export const PUZZLES = [
       3
     ],
     "trap": "EXIT, JAR, and OAK look like a tidy split, and X is the flashy tile. JOKE, TAX, and AIR score more. Doubling J and making JOKE the double word beats the EXIT line.",
-    "fillCount": 4,
+    "fillCount": 6,
     "ideal": {
       "words": [
         "JOKE",

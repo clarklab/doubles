@@ -21,7 +21,7 @@ export const PUZZLE_SPECS = [
     id: 4,
     tiles: "BYTEKIDHED",
     lengths: [4, 3, 2],
-    trap: "BYTE uses the Y and looks like the word to keep. DEBT and KEY score more, and one D can stay unused. Doubling K and making KEY the double word wins.",
+    trap: "BYTE uses the Y and looks like the word to keep. TYKE and BID score more, and one D can stay unused. Doubling K and making TYKE the double word wins.",
   },
   {
     id: 5,
