@@ -74,14 +74,34 @@ export function letterGrid(letters, doubleLetter) {
     .join("")}</div>`;
 }
 
-/** The letter rack, under one wide button that opens the double-letter picker. */
-export function letterPanel({ doubleLetter, nudge, content }) {
-  return `<section class="panel" data-panel>
-    <button type="button" class="pick-letter${doubleLetter ? " is-set" : ""}${nudge ? " is-nudged" : ""}" data-pick data-key="pick">
+/** Opens the double-letter picker, and shows the letter once there is one. */
+export function pickLetterButton(doubleLetter, nudge) {
+  return `<button type="button" class="pick-letter${doubleLetter ? " is-set" : ""}${nudge ? " is-nudged" : ""}" data-pick data-key="pick">
       <span>Double letter</span>
       <b>${doubleLetter ?? "Choose"}</b>
       ${icon("chevron")}
-    </button>
+    </button>`;
+}
+
+/** The letter rack, under one wide button that opens the double-letter picker. */
+export function letterPanel({ doubleLetter, nudge, content }) {
+  return `<section class="panel" data-panel>
+    ${pickLetterButton(doubleLetter, nudge)}
     ${content}
   </section>`;
+}
+
+export function starRow(stars, isNew = false) {
+  return `<span class="stars${isNew ? " is-new" : ""}" role="img" aria-label="${stars} of 3 stars">${[1, 2, 3].map((n) => icon("star", n <= stars ? "on" : "", `--i:${n}`)).join("")}</span>`;
+}
+
+/** Two finished words side by side, with both doubles marked. */
+export function wordPair({ words, doubleLetter, doubleWord }, key) {
+  return `<div class="pair" data-key="${key}">${words
+    .map(
+      (word, r) => `<span class="pair-word${r === doubleWord ? " is-double" : ""}" role="img" aria-label="${word}${r === doubleWord ? ", doubled" : ""}">${[...word]
+        .map((letter) => staticTile(letter, doubleLetter))
+        .join("")}${r === doubleWord ? `<b class="badge">×2</b>` : ""}</span>`,
+    )
+    .join("")}</div>`;
 }

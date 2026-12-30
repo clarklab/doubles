@@ -1,152 +1,271 @@
+// How to play: four cards, each with one sentence and one small looping demo.
+import { flatDie, pips } from "./dice.js";
 import { scoreRows } from "./engine.js";
 import { icon } from "./icons.js";
 import { morph, parse } from "./morph.js";
-import { prefersReducedMotion, updateBoard } from "./motion.js";
-import { letterGrid, letterPanel, rackMarkup, wordCard } from "./view.js";
+import { confetti, enterGuide, landStars, prefersReducedMotion, updateBoard } from "./motion.js";
+import { letterGrid, pickLetterButton, rackMarkup, starRow, wordCard, wordPair } from "./view.js";
 
-const TILES = [..."TJAOCB"].map((letter, id) => ({ id, letter }));
-const ORDER = [..."CATJOB"].map((letter) => TILES.find((tile) => tile.letter === letter));
+const WORDS = ["CAT", "JUMP"];
+const LETTERS = [...WORDS.join("")];
+const TILES = [..."MTJAEUCP"].map((letter, id) => ({ id, letter }));
+const ORDER = LETTERS.map((letter) => TILES.find((tile) => tile.letter === letter)); // tile by tile, as they are tapped
 const DOUBLE_LETTER = "J";
 const DOUBLE_WORD = 1;
+const FULL = { placed: LETTERS.length };
 
-const STEPS = ["Tap letters to spell two words", "Pick one letter to double", "Pick one word to double"];
-
-// Each beat is a full picture of the board, so any step can be shown on its own.
-// `tap` is what the finger presses just before the beat appears.
-const BEATS = [
-  { step: 0, placed: 0, hold: 800 },
-  ...ORDER.map((tile, i) => ({ step: 0, placed: i + 1, tap: `[data-tile="${tile.id}"]`, hold: i === 5 ? 700 : 180 })),
-  { step: 1, placed: 6, nudgeLetter: true, hold: 700 },
-  { step: 1, placed: 6, picking: true, tap: "[data-pick]", hold: 900 },
-  { step: 1, placed: 6, letter: DOUBLE_LETTER, tap: `[data-dl="${DOUBLE_LETTER}"]`, hold: 1700 },
-  { step: 2, placed: 6, letter: DOUBLE_LETTER, nudge: true, hold: 800 },
-  // Double the wrong word first, then switch, to show that a double can be changed.
-  { step: 2, placed: 6, letter: DOUBLE_LETTER, word: 0, tap: `[data-dw="0"]`, hold: 1300 },
-  { step: 2, placed: 6, letter: DOUBLE_LETTER, word: DOUBLE_WORD, tap: `[data-dw="${DOUBLE_WORD}"]`, hold: 3000 },
+// `board` is the finished picture, used when motion is off or paused.
+const CARDS = [
+  { text: "Roll the dice, then spell two words.", board: { ...FULL, rack: true }, demo: spellDemo },
+  { text: 'Unlike other word games, <b class="is-letter">you choose the double letter score.</b>', board: { ...FULL, letter: DOUBLE_LETTER, picker: true }, demo: letterDemo },
+  { text: 'And <b class="is-word">you choose the double word score.</b>', board: { ...FULL, letter: DOUBLE_LETTER, word: DOUBLE_WORD }, demo: wordDemo },
+  { text: "Score as many points as you can! <small>Look closely. The first words you spot may not score the most.</small>" },
 ];
-const firstBeat = (step) => BEATS.findIndex((beat) => beat.step === step);
-const lastBeat = (step) => BEATS.findLastIndex((beat) => beat.step === step);
 
-/** Mounts the looping guide in `root`. Returns a function that stops it. */
-export function mountGuide(root) {
-  let index = 0;
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The game's own board, showing only what the card is about. */
+function boardMarkup({ placed, letter = null, word = null, rack = false, picker = false, open = false, nudge = false }) {
+  const tiles = ORDER.slice(0, placed);
+  const rows = [
+    [0, 1, 2].map((i) => tiles[i] ?? null),
+    [3, 4, 5, 6].map((i) => tiles[i] ?? null),
+  ];
+  const { rowScores, total } = scoreRows(rows.map((row) => row.map((tile) => tile?.letter ?? "")), letter, word);
+  const next = placed < 3 ? [0, placed] : [1, placed - 3];
+  return `<div class="guide-board">
+    ${rack ? "" : `<div class="guide-score" data-key="score"><span>Score</span><strong data-total data-count data-value="${total}">${total}</strong></div>`}
+    ${rows
+      .map((slots, row) =>
+        wordCard({
+          row,
+          slots,
+          status: slots.every(Boolean) ? "good" : "",
+          score: rowScores[row],
+          doubleLetter: letter,
+          isDoubleWord: word === row,
+          nudgeDouble: nudge,
+          cursor: next[0] === row ? next[1] : null,
+        }),
+      )
+      .join("")}
+    ${rack ? rackMarkup(TILES, new Set(tiles.map((tile) => tile.id))) : ""}
+    ${picker ? pickLetterButton(letter, !letter && !open) : ""}
+    ${open ? `<div class="guide-sheet" data-key="sheet">${letterGrid(LETTERS, null)}</div>` : ""}
+  </div>`;
+}
+
+/* ---------- The demos. `go` has what they need, and `go.wait` throws once the card has changed. ---------- */
+
+async function spellDemo(go) {
+  go.fresh({ placed: 0, rack: true });
+  await go.roll();
+  for (let i = 0; i < ORDER.length; i++) {
+    await go.tap(`[data-tile="${ORDER[i].id}"]`, { placed: i + 1, rack: true });
+    await go.wait(i === 2 ? 520 : 90);
+  }
+}
+
+async function letterDemo(go) {
+  const board = { ...FULL, picker: true };
+  go.fresh(board);
+  await go.wait(1000);
+  await go.tap("[data-pick]", { ...board, open: true });
+  await go.wait(800);
+  await go.tap(`[data-dl="${DOUBLE_LETTER}"]`, { ...board, letter: DOUBLE_LETTER });
+}
+
+async function wordDemo(go) {
+  const board = { ...FULL, letter: DOUBLE_LETTER };
+  go.fresh({ ...board, nudge: true });
+  await go.wait(1200);
+  await go.tap(`[data-dw="${DOUBLE_WORD}"]`, { ...board, word: DOUBLE_WORD });
+}
+
+/** Mounts the guide in `root`. `onDone` runs when the player is finished with it. Returns a function that stops it. */
+export function mountGuide(root, onDone) {
+  let card = 0;
   let playing = !prefersReducedMotion();
-  let timer = 0;
+  let run = 0; // goes up whenever the demo on show has to stop
 
   root.innerHTML = `
-    <div class="guide">
-      <div class="guide-stage">
-        <div inert aria-hidden="true">
-          <div class="guide-score"><span>Score</span><strong data-guide-total data-total data-count data-value="0">0</strong></div>
-          <div data-guide-board></div>
-          <span class="finger" data-guide-finger></span>
-        </div>
-        <button type="button" class="guide-toggle" data-guide-toggle></button>
-      </div>
-      <ol class="guide-steps">${STEPS.map(
-        (text, i) => `<li><button type="button" data-guide-step="${i}"><span class="num">${i + 1}</span><span>${text}</span></button></li>`,
-      ).join("")}</ol>
-      <p class="guide-note"><strong>The dice pick your word lengths.</strong> Roll the same number twice and the whole round is worth double! Three rounds a day.</p>
-    </div>`;
+    <header class="guide-top">
+      <h2 id="help-title">How to play</h2>
+      <button type="button" class="icon" data-guide-close aria-label="Close">${icon("close")}</button>
+    </header>
+    <div class="guide-stage">
+      <div class="guide-view" inert aria-hidden="true"></div>
+      <span class="finger" aria-hidden="true"></span>
+    </div>
+    <p class="guide-text" aria-live="polite"></p>
+    <div class="guide-dots">${CARDS.map((_, i) => `<button type="button" data-guide-card="${i}" aria-label="Card ${i + 1} of ${CARDS.length}"></button>`).join("")}<button type="button" class="guide-toggle" data-guide-toggle></button></div>
+    <button type="button" class="primary" data-guide-next autofocus></button>`;
   const stage = root.querySelector(".guide-stage");
-  const board = root.querySelector("[data-guide-board]");
-  const finger = root.querySelector("[data-guide-finger]");
-  const totalEl = root.querySelector("[data-guide-total]");
+  const view = root.querySelector(".guide-view");
+  const finger = root.querySelector(".finger");
+  const text = root.querySelector(".guide-text");
   const toggle = root.querySelector("[data-guide-toggle]");
 
-  function show(beat) {
-    const placed = ORDER.slice(0, beat.placed);
-    const rows = [0, 1].map((r) => [0, 1, 2].map((c) => placed[r * 3 + c] ?? null));
-    const { rowScores, total } = scoreRows(rows.map((row) => row.map((tile) => tile?.letter ?? "")), beat.letter, beat.word);
-    const html =
-      rows
-        .map((slots, row) =>
-          wordCard({
-            row,
-            slots,
-            status: slots.every(Boolean) ? "good" : "",
-            score: rowScores[row],
-            doubleLetter: beat.letter,
-            isDoubleWord: beat.word === row,
-            nudgeDouble: beat.nudge,
-            cursor: Math.floor(beat.placed / 3) === row ? beat.placed % 3 : null,
-          }),
-        )
-        .join("") +
-      letterPanel({
-        doubleLetter: beat.letter,
-        nudge: beat.nudgeLetter,
-        content: rackMarkup(TILES, new Set(placed.map((tile) => tile.id))),
-      }) +
-      (beat.picking ? `<div class="guide-sheet" data-key="sheet"><strong>Double a letter</strong>${letterGrid(ORDER.map((tile) => tile.letter), null)}</div>` : "");
-    updateBoard(stage, () => {
-      morph(board, parse(`<div data-guide-board>${html}</div>`));
-      totalEl.textContent = totalEl.dataset.value = total;
-    });
-    root.querySelectorAll("[data-guide-step]").forEach((el, i) => {
-      if (i === beat.step) el.setAttribute("aria-current", "step");
-      else el.removeAttribute("aria-current");
-    });
-  }
-
-  function pointAt(selector) {
-    const target = board.querySelector(selector)?.getBoundingClientRect();
-    if (!target) return;
-    const frame = stage.getBoundingClientRect();
-    finger.style.translate = `${target.left - frame.left + target.width / 2}px ${target.top - frame.top + target.height / 2}px`;
-    finger.classList.add("is-on");
-  }
-
-  function queueNext() {
-    clearTimeout(timer);
-    if (!playing) return;
-    timer = setTimeout(() => {
-      index = (index + 1) % BEATS.length;
-      const beat = BEATS[index];
-      if (!beat.tap) {
-        finger.classList.remove("is-on");
-        show(beat);
-        queueNext();
-        return;
-      }
-      pointAt(beat.tap);
-      timer = setTimeout(() => {
+  /** Tools for one run of a demo. */
+  function controls(id) {
+    const go = {
+      async wait(ms) {
+        await wait(ms);
+        if (id !== run) throw new Error("stopped");
+      },
+      fresh(board) {
+        view.replaceChildren(parse(boardMarkup(board)));
+      },
+      show(board) {
+        updateBoard(stage, () => morph(view.firstElementChild, parse(boardMarkup(board))));
+      },
+      /** Move the finger to something, press it, then show what that does. */
+      async tap(selector, board) {
+        const target = view.querySelector(selector);
+        const at = target.getBoundingClientRect();
+        const frame = stage.getBoundingClientRect();
+        finger.style.translate = `${at.left - frame.left + at.width / 2}px ${at.top - frame.top + at.height / 2}px`;
+        finger.classList.add("is-on");
+        await go.wait(330);
         finger.classList.add("is-down");
-        board.querySelector(beat.tap)?.classList.add("is-pressed");
-        timer = setTimeout(() => {
-          finger.classList.remove("is-down");
-          if (beat.hold > 500) finger.classList.remove("is-on");
-          show(beat);
-          queueNext();
-        }, 130);
-      }, 330);
-    }, BEATS[index].hold);
+        target.classList.add("is-pressed");
+        await go.wait(130);
+        finger.classList.remove("is-down");
+        go.show(board);
+      },
+      /** Two dice tumble in, then each one flies to its word and its blanks pop out. */
+      async roll() {
+        const cards = [...view.querySelectorAll(".card")];
+        const rest = [...cards, view.querySelector(".rack")];
+        rest.forEach((el) => (el.style.visibility = "hidden"));
+        const tray = parse(`<div class="guide-dice">${flatDie(6, "one")}${flatDie(5, "two")}</div>`);
+        view.append(tray);
+        const dice = [...tray.children];
+        const far = stage.clientWidth;
+        dice.forEach((die, i) =>
+          die.animate(
+            {
+              transform: [`translate(${-far}px, -70px) rotate(-620deg)`, `translate(${-far * 0.42}px, 26px) rotate(-330deg)`, `translate(${-far * 0.16}px, -34px) rotate(-130deg)`, "translate(0, 10px) rotate(-14deg)", "none"],
+              easing: ["ease-in", "ease-out", "ease-in", "ease-out", "linear"],
+              offset: [0, 0.36, 0.62, 0.86, 1],
+            },
+            { duration: 1050, delay: i * 110, fill: "backwards" },
+          ),
+        );
+        for (let n = 0; n < 9; n++) {
+          await go.wait(95);
+          dice.forEach((die, i) => (die.innerHTML = pips(n > 6 + i ? WORDS[i].length : 1 + ((n * 2 + i * 3) % 6))));
+        }
+        dice.forEach((die, i) => (die.innerHTML = pips(WORDS[i].length)));
+        await go.wait(900);
+        dice.forEach((die, i) => {
+          const from = die.getBoundingClientRect();
+          const to = cards[i].querySelector(".flat-die").getBoundingClientRect();
+          die.animate(
+            { transform: ["none", `translate(${to.left + to.width / 2 - from.left - from.width / 2}px, ${to.top + to.height / 2 - from.top - from.height / 2}px) scale(${to.width / from.width})`] },
+            { duration: 480, easing: "cubic-bezier(.5,0,.2,1)", fill: "forwards" },
+          );
+        });
+        await go.wait(440);
+        rest.forEach((el) => (el.style.visibility = ""));
+        tray.remove();
+        enterGuide(view);
+        await go.wait(1000);
+      },
+    };
+    return go;
   }
 
-  function setPlaying(next) {
-    playing = next;
+  async function loop() {
+    const id = ++run;
+    finger.classList.remove("is-on", "is-down");
+    try {
+      for (;;) {
+        await CARDS[card].demo(controls(id));
+        finger.classList.remove("is-on");
+        await controls(id).wait(2600);
+      }
+    } catch (error) {
+      if (id === run) throw error;
+    }
+  }
+
+  /** The last card isn't a loop: the score lands once. */
+  function showScore() {
+    const rows = WORDS.map((word) => [...word]);
+    const { total } = scoreRows(rows, DOUBLE_LETTER, DOUBLE_WORD);
+    view.replaceChildren(
+      parse(`<div class="guide-end">
+        ${starRow(3, true)}
+        <strong data-count-in data-value="${total}">${total}</strong>
+        <span>points</span>
+        ${wordPair({ words: WORDS, doubleLetter: DOUBLE_LETTER, doubleWord: DOUBLE_WORD }, "end")}
+      </div>`),
+    );
+    if (prefersReducedMotion()) return;
+    enterGuide(view);
+    landStars(view, () => {});
+    const id = run;
+    setTimeout(() => id === run && confetti(view.querySelector("strong"), 50), 700);
+  }
+
+  function draw() {
+    const { demo, board } = CARDS[card];
+    toggle.hidden = !demo;
     toggle.innerHTML = icon(playing ? "pause" : "play");
-    toggle.setAttribute("aria-label", playing ? "Pause the guide" : "Play the guide");
-    if (!playing) finger.classList.remove("is-on", "is-down");
-    queueNext();
+    toggle.setAttribute("aria-label", playing ? "Pause" : "Play");
+    if (demo && playing) {
+      loop();
+      return;
+    }
+    run += 1;
+    finger.classList.remove("is-on", "is-down");
+    if (demo) view.replaceChildren(parse(boardMarkup(board)));
+    else showScore();
+  }
+
+  function showCard(index) {
+    card = index;
+    text.innerHTML = `<span>${CARDS[card].text}</span>`;
+    root.querySelectorAll("[data-guide-card]").forEach((dot, i) => {
+      if (i === card) dot.setAttribute("aria-current", "step");
+      else dot.removeAttribute("aria-current");
+    });
+    root.querySelector("[data-guide-next]").textContent = card === CARDS.length - 1 ? "Let's play" : "Next";
+    if (!prefersReducedMotion()) text.animate({ opacity: [0, 1], transform: ["translateY(10px)", "none"] }, { duration: 300, easing: "ease-out" });
+    draw();
   }
 
   root.onclick = (event) => {
-    if (event.target.closest("[data-guide-toggle]")) {
-      setPlaying(!playing);
-      return;
+    const { dataset } = event.target.closest("button") ?? {};
+    if (!dataset) return;
+    if (dataset.guideNext !== undefined && card < CARDS.length - 1) showCard(card + 1);
+    else if (dataset.guideNext !== undefined || dataset.guideClose !== undefined) onDone();
+    else if (dataset.guideCard) showCard(Number(dataset.guideCard));
+    else if (dataset.guideToggle !== undefined) {
+      playing = !playing;
+      draw();
     }
-    const step = event.target.closest("[data-guide-step]");
-    if (!step) return;
-    const n = Number(step.dataset.guideStep);
-    finger.classList.remove("is-on", "is-down");
-    index = playing ? firstBeat(n) : lastBeat(n);
-    show(BEATS[index]);
-    queueNext();
   };
 
-  if (!playing) index = lastBeat(2);
-  show(BEATS[index]);
-  setPlaying(playing);
-  return () => clearTimeout(timer);
+  // Swipe between cards.
+  let startX = null;
+  root.onpointerdown = (event) => {
+    startX = event.clientX;
+  };
+  root.onpointerup = (event) => {
+    const moved = startX === null ? 0 : event.clientX - startX;
+    startX = null;
+    if (Math.abs(moved) < 45) return;
+    const to = card + (moved < 0 ? 1 : -1);
+    if (CARDS[to]) showCard(to);
+  };
+  root.onpointercancel = () => {
+    startX = null;
+  };
+
+  showCard(0);
+  return () => {
+    run += 1;
+  };
 }

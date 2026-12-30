@@ -11,7 +11,7 @@ import { drawShareCard } from "./sharecard.js";
 import { closeSheet, isSheetOpen, openSheet, updateSheet } from "./sheet.js";
 import { PRACTICE } from "./practice.js";
 import { solve } from "./solver.js";
-import { letterGrid, letterPanel, rackMarkup, staticTile, wordCard } from "./view.js";
+import { letterGrid, letterPanel, rackMarkup, starRow, wordCard, wordPair } from "./view.js";
 
 const app = document.getElementById("app");
 const help = document.getElementById("help");
@@ -231,10 +231,6 @@ function hintSpots(row) {
 
 /* ---------- Screens ---------- */
 
-function starRow(stars, isNew = false) {
-  return `<span class="stars${isNew ? " is-new" : ""}" role="img" aria-label="${stars} of 3 stars">${[1, 2, 3].map((n) => icon("star", n <= stars ? "on" : "", `--i:${n}`)).join("")}</span>`;
-}
-
 const flatDice = (lengths) => `<span class="flat-dice">${flatDie(lengths?.[0], "one")}${flatDie(lengths?.[1], "two")}</span>`;
 
 const FLAME = icon("fire", "flame");
@@ -387,17 +383,6 @@ function renderPlay() {
       </div>
       <button class="primary" ${board.step === 1 ? "data-pick" : "data-submit"} data-key="submit" type="button" ${board.ready || board.step === 1 ? "" : "disabled"}>${["1 of 3: Spell two words", "2 of 3: Double a letter", "3 of 3: Double a word", `Lock in ${board.total} points`][board.step]}</button>
     </div>`;
-}
-
-/** Two finished words side by side, with both doubles marked. */
-function wordPair({ words, doubleLetter, doubleWord }, key) {
-  return `<div class="pair" data-key="${key}">${words
-    .map(
-      (word, r) => `<span class="pair-word${r === doubleWord ? " is-double" : ""}" role="img" aria-label="${word}${r === doubleWord ? ", doubled" : ""}">${[...word]
-        .map((letter) => staticTile(letter, doubleLetter))
-        .join("")}${r === doubleWord ? `<b class="badge">×2</b>` : ""}</span>`,
-    )
-    .join("")}</div>`;
 }
 
 /** Switches between the player's words and the best ones. */
@@ -902,7 +887,7 @@ function onKeyDown(event) {
 
 /** Show the guide. `then` runs when it closes. */
 function openHelp(then) {
-  const stop = mountGuide(help.querySelector("[data-guide]"));
+  const stop = mountGuide(help.querySelector("[data-guide]"), () => help.close());
   help.addEventListener(
     "close",
     () => {

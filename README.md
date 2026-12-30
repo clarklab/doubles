@@ -50,7 +50,7 @@ Practice has 14 hand-written puzzles in `src/practice.js`. Each name is a clue t
 - The double letter doubles every tile of that letter. The double word then doubles that word's score. Both can apply to the same tile, and both can be changed at any time before you lock the round in.
 - The best score earns 3 stars, 85% or more earns 2, anything else earns 1.
 
-Letters can be tapped, dragged or typed. First-time players see the animated guide before their first roll. It is drawn with the game's own board markup (`src/view.js`) and stays still when the device asks for reduced motion.
+Letters can be tapped, dragged or typed. First-time players see the guide before their first roll: four cards, each with one sentence and a small looping demo. It is drawn with the game's own board markup (`src/view.js`) and stays still when the device asks for reduced motion.
 
 Home is one step in the browser's history and the game is the next, so Back always goes home. Refreshing keeps your place.
 
