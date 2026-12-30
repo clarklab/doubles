@@ -51,6 +51,13 @@ The home screen and the ? button both show the same animated guide. It is drawn 
 
 The browser's Back button steps from the score to the board to the home screen, and refreshing keeps your place.
 
+## Brand and motion
+
+- Dee, the mascot, is a letter D turned on its side to make a grin. `src/brand.js` draws Dee and the wordmark. On the board, Dee smiles, cheers for a good word and frowns at one that isn't in the list.
+- Yellow is the brand colour. Blue always means the double letter and pink the double word.
+- `src/motion.js` holds the board animation. `updateBoard` compares the board before and after a change and animates the difference, for both the game and the guide. `src/morph.js` updates the page in place so transitions aren't cut off.
+- Animation never blocks a tap, and is switched off when the device asks for reduced motion.
+
 ## Puzzles and word list
 
 - Puzzles are written in `scripts/puzzles-src.mjs`. `npm run verify` rejects any puzzle that breaks the length or tile rules, or that has fewer than 30 possible solutions.

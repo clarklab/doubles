@@ -1,5 +1,7 @@
 import { scoreRows } from "./engine.js";
-import { animateFrom, capturePositions, letterPanel, letterPicker, prefersReducedMotion, rackMarkup, wordCard } from "./view.js";
+import { morph, parse } from "./morph.js";
+import { prefersReducedMotion, updateBoard } from "./motion.js";
+import { letterPanel, letterPicker, rackMarkup, wordCard } from "./view.js";
 
 const TILES = [..."TJAOCB"].map((letter, id) => ({ id, letter }));
 const ORDER = [..."CATJOB"].map((letter) => TILES.find((tile) => tile.letter === letter));
@@ -28,13 +30,12 @@ export function mountGuide(root) {
   let index = 0;
   let playing = !prefersReducedMotion();
   let timer = 0;
-  let shownTotal = 0;
 
   root.innerHTML = `
     <div class="guide">
       <div class="guide-stage">
         <div inert aria-hidden="true">
-          <div class="guide-score"><span>Score</span><strong data-guide-total>0</strong></div>
+          <div class="guide-score"><span>Score</span><strong data-guide-total data-total data-count data-value="0">0</strong></div>
           <div data-guide-board></div>
           <span class="finger" data-guide-finger></span>
         </div>
@@ -52,11 +53,10 @@ export function mountGuide(root) {
   const toggle = root.querySelector("[data-guide-toggle]");
 
   function show(beat) {
-    const before = capturePositions(board);
     const placed = ORDER.slice(0, beat.placed);
     const rows = [0, 1].map((r) => [0, 1, 2].map((c) => placed[r * 3 + c] ?? null));
     const { rowScores, total } = scoreRows(rows.map((row) => row.map((tile) => tile?.letter ?? "")), beat.letter, beat.word);
-    board.innerHTML =
+    const html =
       rows
         .map((slots, row) =>
           wordCard({
@@ -78,12 +78,10 @@ export function mountGuide(root) {
           ? letterPicker(ORDER.map((tile) => tile.letter), beat.letter)
           : rackMarkup(TILES, new Set(placed.map((tile) => tile.id))),
       });
-    animateFrom(board, before);
-    totalEl.textContent = total;
-    if (total > shownTotal && !prefersReducedMotion()) {
-      totalEl.animate([{ transform: "scale(1)" }, { transform: "scale(1.35)" }, { transform: "scale(1)" }], 380);
-    }
-    shownTotal = total;
+    updateBoard(stage, () => {
+      morph(board, parse(`<div data-guide-board>${html}</div>`));
+      totalEl.textContent = totalEl.dataset.value = total;
+    });
     root.querySelectorAll("[data-guide-step]").forEach((el, i) => {
       if (i === beat.step) el.setAttribute("aria-current", "step");
       else el.removeAttribute("aria-current");
@@ -113,6 +111,7 @@ export function mountGuide(root) {
       pointAt(beat.tap);
       timer = setTimeout(() => {
         finger.classList.add("is-down");
+        board.querySelector(beat.tap)?.classList.add("is-pressed");
         timer = setTimeout(() => {
           finger.classList.remove("is-down");
           if (beat.hold > 500) finger.classList.remove("is-on");

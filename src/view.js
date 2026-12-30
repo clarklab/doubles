@@ -28,8 +28,8 @@ export function wordCard({ row, slots, status, score, doubleLetter, isDoubleWord
     good: `<span class="mark" aria-hidden="true">✓</span> Good word`,
     bad: `<span class="mark" aria-hidden="true">✕</span> Not in our word list`,
   }[status];
-  return `<div class="card${isDoubleWord ? " is-double" : ""}${status ? ` is-${status}` : ""}" data-card="${row}">
-    <div class="card-top"><span class="card-status">${text}</span><span class="card-score">${score}<span class="soft"> pts</span></span></div>
+  return `<div class="card${isDoubleWord ? " is-double" : ""}${status ? ` is-${status}` : ""}" data-card="${row}" data-status="${status}">
+    <div class="card-top"><span class="card-status">${text}</span><span class="card-score"><span data-count data-value="${score}">${score}</span><span class="soft"> pts</span></span></div>
     <div class="card-row">
       <div class="slots">${slots
         .map((tile, col) =>
@@ -69,41 +69,11 @@ export function letterPanel({ tab, doubleLetter, nudge, content }) {
   const button = (name, label) =>
     `<button type="button" data-tab="${name}" data-key="tab-${name}" aria-pressed="${tab === name}"${nudge && name === "double" ? ' class="is-nudged"' : ""}>${label}</button>`;
   return `<section class="panel" data-panel>
-    <div class="tabs" role="group" aria-label="Show">
+    <div class="tabs is-${tab}" role="group" aria-label="Show">
       ${button("letters", "Your letters")}
       ${button("double", doubleLetter ? `Double letter: <b>${doubleLetter}</b>` : "Double a letter")}
     </div>
     ${content}
     <p class="panel-note">Change your doubles any time.</p>
   </section>`;
-}
-
-export function capturePositions(root) {
-  const map = {};
-  for (const el of root.querySelectorAll("[data-tile]")) map[el.dataset.tile] = el.getBoundingClientRect();
-  return map;
-}
-
-export function prefersReducedMotion() {
-  return matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-/** Slide tiles from where they were to where they are now. */
-export function animateFrom(root, before) {
-  if (prefersReducedMotion()) return;
-  for (const el of root.querySelectorAll("[data-tile]")) {
-    const from = before[el.dataset.tile];
-    if (!from) continue;
-    const to = el.getBoundingClientRect();
-    const dx = from.left - to.left;
-    const dy = from.top - to.top;
-    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
-    el.animate(
-      [
-        { transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width})`, transformOrigin: "0 0", zIndex: 2 },
-        { transform: "none", transformOrigin: "0 0", zIndex: 2 },
-      ],
-      { duration: 260, easing: "cubic-bezier(.2,.85,.25,1)" },
-    );
-  }
 }
