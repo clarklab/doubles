@@ -258,7 +258,7 @@ button.tile:active, .tile.is-pressed { scale: .9; }
 .face-one { fill: var(--sun); }
 .face-two { fill: #f0628c; }
 .face-both { fill: #f58a3c; }
-.face-eyes { fill: var(--ink); }
+.face-eyes { fill: var(--ink); translate: var(--look-x, 0) var(--look-y, 0); transition: translate .22s ease-out; }
 .face-eyes ellipse { transform-box: fill-box; transform-origin: center; animation: blink 4.6s infinite; }
 .face-mouth {
   fill: var(--ink);

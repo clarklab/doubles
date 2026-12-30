@@ -2,10 +2,10 @@ import { mountGuide } from "./guide.js";
 import { dayNumber, nextHint, parseDictionary, scoreRows, starsFor, VALUES } from "./engine.js";
 import { dateLabel, roundsFor, timeToMidnight, weekOf } from "./daily.js";
 import { boardOf, finishDay, hasSeenGuide, isFinished, markGuideSeen, orderFor, resultOf, saveRound, streakOn } from "./storage.js";
-import { diceMarkup, flatDie, preloadDice, rollDice } from "./dice.js";
-import { face, wakeWordmark, wordmark } from "./brand.js";
+import { diceMarkup, flatDie, preloadDice, rollDice, teaseDie } from "./dice.js";
+import { face, wakeWordmark, watchPointer, wordmark } from "./brand.js";
 import { morph, parse } from "./morph.js";
-import { confetti, enterScreen, slam, updateBoard } from "./motion.js";
+import { confetti, enterScreen, landStars, leapFlame, slam, stampDay, updateBoard } from "./motion.js";
 import { solve } from "./solver.js";
 import { letterPanel, letterPicker, rackMarkup, staticTile, wordCard } from "./view.js";
 
@@ -31,6 +31,7 @@ const state = {
   note: "", // what the last hint did
   best: null, // the top answers for this round
   showBest: false, // the scorecard toggle
+  justFinished: false, // today still has to be stamped on the week
 };
 let drawn = ""; // the screen now in the page, such as "play-1"
 
@@ -418,6 +419,11 @@ async function playRoll(screen) {
     buzz([30, 40, 30, 40, 90]);
   } else buzz(20);
   area.querySelector("[data-rolled]").hidden = false;
+  // Poke the dice and they jump.
+  area.addEventListener("pointerdown", () => {
+    cheer();
+    buzz();
+  });
   const go = screen.querySelector("[data-go]");
   go.disabled = false;
   go.textContent = "Let's go";
@@ -438,13 +444,21 @@ function render({ focus = null, drop = null, note = "" } = {}) {
     app.replaceChildren(next);
     document.body.dataset.view = state.view;
     enterScreen(next, state.view);
-    if (state.view === "home") wakeWordmark(app);
+    if (state.view === "home") {
+      wakeWordmark(app);
+      if (state.justFinished) stampDay(next);
+      state.justFinished = false;
+    }
     if (state.view === "roll") playRoll(next);
     if (state.view === "result") {
       const { stars } = result(roundIndex());
+      landStars(next, () => buzz(12));
       if (stars > 1) setTimeout(() => confetti(next.querySelector(".stars"), stars === 3 ? 90 : 26), 480);
     }
-    if (state.view === "card") setTimeout(() => confetti(next.querySelector(".card-total"), 60), 350);
+    if (state.view === "card") {
+      setTimeout(() => confetti(next.querySelector(".card-total"), 60), 350);
+      if (state.justFinished) setTimeout(() => leapFlame(next.querySelector(".flame")), 1100);
+    }
   }
   if (state.view === "play") {
     const { rows, doubleLetter, doubleWord, hints } = state;
@@ -526,7 +540,10 @@ function finishRound() {
       answer: best,
     },
   });
-  if (turnsDone() === 3) finishDay(state.day);
+  if (turnsDone() === 3) {
+    finishDay(state.day);
+    state.justFinished = true;
+  }
   buzz(20);
   show("result");
 }
@@ -638,6 +655,11 @@ function endDrag(event, cancelled) {
 
 function onClick(event) {
   if (performance.now() < ignoreClicksUntil) return;
+  const die = event.target.closest(".today li:not(.done) .flat-die");
+  const flame = event.target.closest(".streak-count, .card-streak")?.querySelector(".flame");
+  if (die) teaseDie(die);
+  if (flame) leapFlame(flame);
+  if (die || flame) buzz();
   const el = event.target.closest("button");
   if (!el || el.closest("[data-guide]")) return;
   const { dataset } = el;
@@ -721,6 +743,7 @@ async function boot() {
   });
   window.addEventListener("popstate", () => showEntry());
   document.addEventListener("visibilitychange", () => document.hidden || tick());
+  watchPointer(app);
   setInterval(tick, 15000);
   loadDay(dayNumber());
   showEntry({ focus: null });

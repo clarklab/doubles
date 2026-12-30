@@ -43,3 +43,16 @@ export async function rollDice(root, values) {
     return () => {};
   }
 }
+
+/** A tapped "?" die spins, flashes a random number and goes back to keeping its secret. */
+export function teaseDie(die) {
+  if (die.dataset.busy || prefersReducedMotion()) return;
+  die.dataset.busy = "true";
+  const secret = die.innerHTML;
+  die.innerHTML = pips(3 + Math.floor(Math.random() * 4));
+  const spin = die.animate({ transform: ["none", "translateY(-16px) rotate(200deg) scale(1.25)", "rotate(360deg)"] }, { duration: 520, easing: "ease-out" });
+  spin.onfinish = () => {
+    die.innerHTML = secret;
+    delete die.dataset.busy;
+  };
+}
