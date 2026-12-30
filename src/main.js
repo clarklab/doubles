@@ -11,6 +11,7 @@ import { letterPanel, letterPicker, rackMarkup, staticTile, wordCard } from "./v
 
 const app = document.getElementById("app");
 const help = document.getElementById("help");
+const SITE = "https://doubles.superfun.games";
 
 // Screens: home, roll, play, result (one round) and card (all three).
 const state = {
@@ -380,7 +381,7 @@ function shareText() {
     ...state.rounds.map(({ lengths, times }, i) => `🎲 ${lengths.join("+")} ${"⭐".repeat(played[i].stars)} ${played[i].score}${times === 2 ? " (Doubles!)" : ""}`),
     `${sum(played, "score")} out of ${sum(played, "best")}`,
     `🔥 ${streakOn(state.day)} day streak${hints ? ` · ${hints} hint${hints === 1 ? "" : "s"}` : ""}`,
-    location.origin,
+    SITE,
   ].join("\n");
 }
 

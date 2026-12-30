@@ -2,6 +2,8 @@
 
 A mobile-first daily word game. Every day has three quick rounds. Two dice roll to set the word lengths, you spell the two words, double one letter and one word, and chase the best score. Roll the same number twice and the whole round counts double.
 
+Play at https://doubles.superfun.games
+
 ## Run
 
 ```bash
@@ -25,7 +27,7 @@ npm run make-puzzles
 
 ## Deploy
 
-Netlify deploys from `main`. The build command is `npm run build` and the publish directory is `dist`, as set in `netlify.toml`.
+Netlify deploys `main` to https://doubles.superfun.games. The build command is `npm run build` and the publish directory is `dist`, as set in `netlify.toml`.
 
 ## The daily game
 
