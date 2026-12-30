@@ -2,7 +2,7 @@ import { mountGuide } from "./guide.js";
 import { PUZZLES } from "./puzzles.js";
 import { nextHint, parseDictionary, scoreRows, starsFor, todayPuzzleIndex, VALUES } from "./engine.js";
 import { saveBoard, savedBoard, savedStars, saveStars } from "./storage.js";
-import { dee, playWordmark, wordmark } from "./brand.js";
+import { face, wakeWordmark, wordmark } from "./brand.js";
 import { morph, parse } from "./morph.js";
 import { confetti, enterScreen, updateBoard } from "./motion.js";
 import { letterPanel, letterPicker, rackMarkup, staticTile, wordCard } from "./view.js";
@@ -200,7 +200,7 @@ function coachMood({ status, step }) {
 
 function coachText({ step, status, letters, wasted }) {
   const bad = status.indexOf("bad");
-  if (bad !== -1) return `${letters[bad].join("")} isn't in our word list. Tap a letter to take it back.`;
+  if (bad !== -1) return `${letters[bad].join("")} isn't in our list. Tap a letter to undo.`;
   if (step === 0 && state.tab === "double") return "Pick a letter to double. You can change it later.";
   if (step === 0) return status.includes("good") ? "Good. Now spell the other word." : "Tap letters to spell two words.";
   if (wasted) return `${state.doubleLetter} isn't in your words. Pick another letter to double.`;
@@ -224,7 +224,7 @@ function renderPlay() {
     </header>
     <div class="play" style="--n:${Math.max(...p.lengths)}">
       <div class="coach">
-        <span class="coach-face">${dee(coachMood(board))}</span>
+        <span class="coach-face">${face(coachMood(board))}</span>
         <div class="coach-copy">
           <div class="progress" aria-hidden="true">${[0, 1, 2].map((i) => `<i class="${board.done[i] ? "done" : i === board.step ? "now" : ""}"></i>`).join("")}</div>
           <p data-key="${advice}">${advice}</p>
@@ -290,7 +290,7 @@ function renderResult() {
       <span class="icon-gap"></span>
     </header>
     <section class="result">
-      <div class="result-face mood-${stars}">${dee(["smile", "happy", "wow"][stars - 1], { twin: true })}</div>
+      <div class="result-face mood-${stars}">${face(["smile", "happy", "wow"][stars - 1])}</div>
       <div class="stars${state.showAnswer ? "" : " is-new"}" role="img" aria-label="${stars} of 3 stars">${[1, 2, 3]
         .map((n) => `<svg viewBox="0 0 24 24" class="${n <= stars ? "on" : ""}" style="--i:${n}"><path d="M12 1.8l3.1 6.5 7.1.9-5.2 4.9 1.3 7.1L12 17.8l-6.3 3.4L7 14.1 1.8 9.2l7.1-.9z"/></svg>`)
         .join("")}</div>
@@ -328,8 +328,8 @@ function render({ focus = null, drop = null } = {}) {
     document.body.dataset.view = state.view;
     enterScreen(next, state.view);
     if (state.view === "home") {
-      const stops = [mountGuide(app.querySelector("[data-guide]")), playWordmark(app)];
-      stopHome = () => stops.forEach((stop) => stop());
+      stopHome = mountGuide(app.querySelector("[data-guide]"));
+      wakeWordmark(app);
     }
     if (state.view === "result") {
       const stars = starsFor(readBoard().total, puzzle().score);

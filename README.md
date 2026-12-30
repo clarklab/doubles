@@ -53,7 +53,7 @@ The browser's Back button steps from the score to the board to the home screen, 
 
 ## Brand and motion
 
-- Dee, the mascot, is a letter D turned on its side to make a grin. `src/brand.js` draws Dee and the wordmark. On the board, Dee smiles, cheers for a good word and frowns at one that isn't in the list.
+- The logo is a yellow and a pink circle that overlap and share one grin, beside the name in Outfit Bold. `src/brand.js` draws both. On the board the same face smiles, cheers for a good word and frowns at one that isn't in the list.
 - Yellow is the brand colour. Blue always means the double letter and pink the double word.
 - `src/motion.js` holds the board animation. `updateBoard` compares the board before and after a change and animates the difference, for both the game and the guide. `src/morph.js` updates the page in place so transitions aren't cut off.
 - Animation never blocks a tap, and is switched off when the device asks for reduced motion.
