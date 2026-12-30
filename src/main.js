@@ -1,6 +1,7 @@
 import { mountGuide } from "./guide.js";
 import { PUZZLES } from "./puzzles.js";
 import { nextHint, parseDictionary, scoreRows, starsFor, todayPuzzleIndex, VALUES } from "./engine.js";
+import { saveBoard, savedBoard, savedStars, saveStars } from "./storage.js";
 import { animateFrom, capturePositions, letterPicker, prefersReducedMotion, rackMarkup, staticTile, wordCard } from "./view.js";
 
 const app = document.getElementById("app");
@@ -48,21 +49,20 @@ function readBoard() {
   };
 }
 
-function startPuzzle(index) {
+function loadPuzzle(index) {
   const p = PUZZLES[index];
+  const board = savedBoard(p);
   Object.assign(state, {
-    view: "play",
     puzzleIndex: index,
     tiles: [...p.tiles].map((letter, id) => ({ id, letter })),
-    rows: p.lengths.map((length) => Array(length).fill(null)),
+    rows: board ? board.rows.map((row) => [...row]) : p.lengths.map((length) => Array(length).fill(null)),
     cursor: null,
-    doubleLetter: null,
-    doubleWord: null,
-    hints: 0,
+    doubleLetter: board?.doubleLetter ?? null,
+    doubleWord: board?.doubleWord ?? null,
+    hints: board?.hints ?? 0,
     showAnswer: false,
   });
   lastTotal = 0;
-  render();
 }
 
 /* ---------- Moving tiles ---------- */
@@ -128,6 +128,8 @@ function shuffleTiles() {
 function clearBoard() {
   state.rows = state.rows.map((row) => row.map(() => null));
   state.cursor = null;
+  state.doubleLetter = null;
+  state.doubleWord = null;
   render({ slide: true });
 }
 
@@ -151,6 +153,16 @@ function useHint() {
 
 /* ---------- Screens ---------- */
 
+function starRow(stars) {
+  return `<span class="pick-stars" aria-hidden="true">${[1, 2, 3].map((n) => `<i class="${n <= stars ? "on" : ""}">★</i>`).join("")}</span>`;
+}
+
+function playLabel() {
+  const p = PUZZLES[today];
+  if (savedStars(p)) return "Play today's puzzle again";
+  return savedBoard(p)?.rows.flat().some((id) => id !== null) ? "Continue today's puzzle" : "Play today's puzzle";
+}
+
 function renderHome() {
   return `
     <header class="masthead">
@@ -158,13 +170,13 @@ function renderHome() {
       <p>Two words. Two doubles. One big score.</p>
     </header>
     <section aria-label="How to play" data-guide></section>
-    <button class="primary" data-play="${today}" type="button">Play today's puzzle</button>
+    <button class="primary" data-play="${today}" type="button">${playLabel()}</button>
     <nav class="more" aria-label="All puzzles">
       <h2>All puzzles</h2>
-      <div class="puzzle-pick">${PUZZLES.map(
-        (p, i) =>
-          `<button class="pick${i === today ? " today" : ""}" data-play="${i}" type="button" aria-label="Puzzle ${p.id}${i === today ? ", today" : ""}">${p.id}</button>`,
-      ).join("")}</div>
+      <div class="puzzle-pick">${PUZZLES.map((p, i) => {
+        const stars = savedStars(p);
+        return `<button class="pick${i === today ? " today" : ""}" data-play="${i}" type="button" aria-label="Puzzle ${p.id}${i === today ? ", today" : ""}${stars ? `, ${stars} of 3 stars` : ""}">${p.id}${starRow(stars)}</button>`;
+      }).join("")}</div>
     </nav>`;
 }
 
@@ -295,16 +307,35 @@ function render({ slide = false, focus = null } = {}) {
       totalEl.animate([{ transform: "scale(1)" }, { transform: "scale(1.25)" }, { transform: "scale(1)" }], 340);
     }
     lastTotal = total;
+    saveBoard(puzzle(), state);
   }
   // The markup is replaced on every move, so put keyboard focus back where it was.
   const target = focus ? app.querySelector(focus) : focusedKey && app.querySelector(`[data-key="${focusedKey}"]`);
   target?.focus({ preventScroll: true });
 }
 
-function goTo(view) {
-  state.view = view;
-  render({ focus: "h1" });
+/** Draw the screen a history entry describes. Used by our buttons, Back, Forward and refresh. */
+function showEntry(entry, { focus = "h1" } = {}) {
+  if (help.open) help.close();
+  const { view = "home", index = today } = entry ?? {};
+  if (view !== "home" && (state.puzzleIndex !== index || !state.tiles.length)) loadPuzzle(index);
+  state.view = view === "result" && !readBoard().ready ? "play" : view;
+  if (state.view === "result") saveStars(puzzle(), starsFor(readBoard().total, puzzle().score));
+  render({ focus });
   scrollTo(0, 0);
+}
+
+/** Each screen gets a history entry, so the browser's Back works. `depth` counts steps from home. */
+function goTo(view, index = state.puzzleIndex) {
+  const entry = { view, index, depth: (history.state?.depth ?? 0) + 1 };
+  history.pushState(entry, "");
+  showEntry(entry);
+}
+
+function goHome() {
+  const depth = history.state?.depth ?? 0;
+  if (depth) history.go(-depth);
+  else showEntry(null);
 }
 
 /* ---------- Drag ---------- */
@@ -387,13 +418,11 @@ function onClick(event) {
   if (!el || el.closest("[data-guide]")) return;
   const { dataset } = el;
   if (dataset.play !== undefined) {
-    startPuzzle(Number(dataset.play));
-    app.querySelector("h1").focus();
-    scrollTo(0, 0);
-  } else if (dataset.home !== undefined) goTo("home");
+    goTo("play", Number(dataset.play));
+  } else if (dataset.home !== undefined) goHome();
   else if (dataset.help !== undefined) openHelp();
   else if (dataset.submit !== undefined) goTo("result");
-  else if (dataset.improve !== undefined) goTo("play");
+  else if (dataset.improve !== undefined) history.back();
   else if (dataset.reveal !== undefined) {
     state.showAnswer = true;
     render({ focus: "[data-answer] h2" });
@@ -451,7 +480,8 @@ async function boot() {
   help.addEventListener("click", (event) => {
     if (event.target === help) help.close();
   });
-  render();
+  window.addEventListener("popstate", (event) => showEntry(event.state));
+  showEntry(history.state, { focus: null });
 }
 
 boot().catch((error) => {

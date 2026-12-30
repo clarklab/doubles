@@ -212,8 +212,12 @@ button.tile[data-tile] { touch-action: none; cursor: grab; }
 .brand { font-size: 44px; font-weight: 800; letter-spacing: -0.055em; line-height: .95; }
 .more h2 { font-size: 14px; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
 .puzzle-pick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-.pick { height: 46px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; font-weight: 800; }
+.pick { height: 54px; padding: 0; display: grid; align-content: center; justify-items: center; gap: 3px; line-height: 1; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; font-weight: 800; }
 .pick.today { border-color: var(--ink); box-shadow: inset 0 -4px 0 var(--dw); }
+
+.pick-stars { display: flex; gap: 1px; font-size: 12px; letter-spacing: 0; }
+.pick-stars i { font-style: normal; color: #dedede; }
+.pick-stars .on { color: #d99a0b; }
 
 /* Guide */
 .guide { --n: 3; display: grid; gap: 12px; }

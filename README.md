@@ -47,9 +47,11 @@ Hint makes one correct move toward the closest best answer. After scoring, you c
 
 The home screen and the ? button both show the same animated guide. It is drawn with the game's own board markup (`src/view.js`), can be paused, and stays still when the device asks for reduced motion.
 
+The browser's Back button steps from the score to the board to the home screen, and refreshing keeps your place.
+
 ## Puzzles and word list
 
 - Puzzles are written in `scripts/puzzles-src.mjs`. `npm run verify` rejects any puzzle that breaks the length or tile rules, or that has fewer than 30 possible solutions.
 - `public/words.txt` holds ordinary 3 to 6 letter words. The 6-letter words are SCOWL size 50 words that also appear in a Scrabble-style list, with slurs left out. A few everyday modern words such as EMAIL and INBOX were added. Obscure Scrabble-only words stay out.
 - Today's puzzle cycles through the 10 boards by local date.
-- There are no accounts or streaks.
+- Boards in progress and the best stars for each puzzle are saved in the browser (`src/storage.js`). There are no accounts or streaks. Rewriting a puzzle's tiles discards what was saved for it.
