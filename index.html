@@ -7,7 +7,7 @@
     <title>Doubles</title>
     <meta
       name="description"
-      content="A daily word puzzle. Place ten tiles into three words, choose one double letter and one double word, and chase the highest score."
+      content="A daily word puzzle. Spell two words, double one letter and one word, and chase the best score."
     />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
@@ -15,22 +15,22 @@
     <meta property="og:title" content="Doubles" />
     <meta
       property="og:description"
-      content="A daily word puzzle. Place ten tiles into three words, choose one double letter and one double word, and chase the highest score."
+      content="A daily word puzzle. Spell two words, double one letter and one word, and chase the best score."
     />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="/og.jpg" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Doubles word puzzle with cream letter tiles and a pink double-word mark" />
+    <meta property="og:image:alt" content="Doubles word puzzle showing CAT and JOB in letter tiles, with JOB doubled" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Doubles" />
     <meta
       name="twitter:description"
-      content="A daily word puzzle. Place ten tiles into three words, choose one double letter and one double word, and chase the highest score."
+      content="A daily word puzzle. Spell two words, double one letter and one word, and chase the best score."
     />
     <meta name="twitter:image" content="/og.jpg" />
-    <meta name="twitter:image:alt" content="Doubles word puzzle with cream letter tiles and a pink double-word mark" />
+    <meta name="twitter:image:alt" content="Doubles word puzzle showing CAT and JOB in letter tiles, with JOB doubled" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -41,6 +41,11 @@
   </head>
   <body>
     <div id="app"></div>
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">How to play</h2>
+      <div data-guide></div>
+      <form method="dialog"><button class="primary">Got it</button></form>
+    </dialog>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
