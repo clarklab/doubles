@@ -4,7 +4,7 @@ import { prefersReducedMotion } from "./motion.js";
 // Cells of a 3 by 3 grid that hold a pip.
 const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
 
-const pips = (value) => PIPS[value].map((cell) => `<i style="grid-area:${Math.ceil(cell / 3)}/${((cell - 1) % 3) + 1}"></i>`).join("");
+export const pips = (value) => PIPS[value].map((cell) => `<i style="grid-area:${Math.ceil(cell / 3)}/${((cell - 1) % 3) + 1}"></i>`).join("");
 
 /** A small flat die, for the home screen and scorecard. "?" until it has been rolled. */
 export function flatDie(value, color) {

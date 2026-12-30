@@ -281,3 +281,17 @@ export function enterScreen(shell, view) {
   }
   shell.querySelectorAll("[data-count-in]").forEach((el) => countTo(el, 0, Number(el.dataset.value)));
 }
+
+/** The guide's blanks, tiles or final score appearing. */
+export function enterGuide(view) {
+  const appear = (el, delay) => el.animate({ transform: ["scale(0)", "scale(1)"], opacity: [0, 1] }, { duration: 480, delay, easing: SPRING, fill: "backwards" });
+  view.querySelectorAll(".card").forEach((card, row) => {
+    card.animate({ opacity: [0, 1] }, { duration: 200 });
+    card.querySelectorAll(".slot").forEach((slot, i) => appear(slot, 60 + row * 220 + i * 70));
+  });
+  view.querySelectorAll(".rack .tile").forEach((tile, i) => appear(tile, 480 + i * 35));
+  view.querySelectorAll("[data-count-in]").forEach((el) => {
+    countTo(el, 0, Number(el.dataset.value));
+    pop(el, 1.5);
+  });
+}
