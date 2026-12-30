@@ -44,7 +44,7 @@ export function mountGuide(root) {
       <ol class="guide-steps">${STEPS.map(
         (text, i) => `<li><button type="button" data-guide-step="${i}"><span class="num">${i + 1}</span><span>${text}</span></button></li>`,
       ).join("")}</ol>
-      <p class="guide-note"><strong>Changed your mind?</strong> Mark or move your doubles any time, even before your words are done.</p>
+      <p class="guide-note"><strong>The dice pick your word lengths.</strong> Roll the same number twice and the whole round is worth double! Three rounds a day.</p>
     </div>`;
   const stage = root.querySelector(".guide-stage");
   const board = root.querySelector("[data-guide-board]");

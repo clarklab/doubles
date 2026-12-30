@@ -1,20 +1,29 @@
-// Boards and stars, kept on this device. Everything still works when storage is blocked or full.
-const KEY = "doubles-v1";
+// Each day's rounds and the streak, kept on this device. Everything still works when storage is blocked or full.
+const KEY = "doubles-daily";
 
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
-    if (saved && typeof saved === "object") return saved;
+    if (saved && typeof saved === "object") {
+      return {
+        days: saved.days && typeof saved.days === "object" ? saved.days : {},
+        finished: Array.isArray(saved.finished) ? saved.finished.filter(Number.isInteger) : [],
+        seenGuide: saved.seenGuide === true,
+      };
+    }
   } catch {
     // Blocked or damaged storage: start fresh.
   }
-  return {};
+  return { days: {}, finished: [], seenGuide: false };
 }
 
-const saved = load();
+let saved = load();
+// Another tab may have played on.
+addEventListener("storage", (event) => {
+  if (event.key === KEY) saved = load();
+});
 
-function update(puzzle, changes) {
-  saved[puzzle.id] = { ...savedFor(puzzle), ...changes, tiles: puzzle.tiles };
+function store() {
   try {
     localStorage.setItem(KEY, JSON.stringify(saved));
   } catch {
@@ -22,30 +31,74 @@ function update(puzzle, changes) {
   }
 }
 
-/** What we know about a puzzle. Ignored if the puzzle has been rewritten since. */
-function savedFor(puzzle) {
-  const entry = saved[puzzle.id];
-  return entry?.tiles === puzzle.tiles ? entry : {};
+function shuffled(list) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
 }
 
-export function savedStars(puzzle) {
-  return savedFor(puzzle).stars ?? 0;
+/** The order this player meets the day's rounds in. Picked at random once, then kept. */
+export function orderFor(day) {
+  const order = saved.days[day]?.order;
+  if (Array.isArray(order) && [...order].sort().join() === "0,1,2") return order;
+  saved.days[day] = { order: shuffled([0, 1, 2]), rounds: {} };
+  store();
+  return saved.days[day].order;
 }
 
-export function saveStars(puzzle, stars) {
-  if (stars > savedStars(puzzle)) update(puzzle, { stars });
+/** What we know about one round. Ignored if its puzzle has been rewritten since. */
+function savedRound(day, index, code) {
+  const round = saved.days[day]?.rounds?.[index];
+  return round?.code === code ? round : {};
 }
 
-export function saveBoard(puzzle, { rows, doubleLetter, doubleWord, hints }) {
-  update(puzzle, { board: { rows, doubleLetter, doubleWord, hints } });
+export function saveRound(day, index, code, changes) {
+  orderFor(day);
+  const record = saved.days[day];
+  record.rounds = { ...record.rounds, [index]: { ...savedRound(day, index, code), ...changes, code } };
+  store();
+}
+
+/** The final result of a round, or null while it is still to play. */
+export function resultOf(day, index, code) {
+  const { result } = savedRound(day, index, code);
+  return Array.isArray(result?.words) && result.words.length === 2 && Number.isFinite(result.score) ? result : null;
 }
 
 /** The board as it was left, or null if there is none or it doesn't fit the puzzle. */
-export function savedBoard(puzzle) {
-  const board = savedFor(puzzle).board;
-  if (!Array.isArray(board?.rows) || board.rows.length !== puzzle.lengths.length) return null;
-  if (!board.rows.every((row, r) => Array.isArray(row) && row.length === puzzle.lengths[r])) return null;
+export function boardOf(day, index, { code, tiles, lengths }) {
+  const { board } = savedRound(day, index, code);
+  if (!Array.isArray(board?.rows) || board.rows.length !== lengths.length) return null;
+  if (!board.rows.every((row, r) => Array.isArray(row) && row.length === lengths[r])) return null;
   const used = board.rows.flat().filter((id) => id !== null);
-  const valid = used.every((id) => Number.isInteger(id) && id >= 0 && id < puzzle.tiles.length);
+  const valid = used.every((id) => Number.isInteger(id) && id >= 0 && id < tiles.length);
   return valid && new Set(used).size === used.length ? board : null;
+}
+
+/* ---------- Streak ---------- */
+
+export function finishDay(day) {
+  if (saved.finished.includes(day)) return;
+  saved.finished.push(day);
+  store();
+}
+
+export const isFinished = (day) => saved.finished.includes(day);
+
+/** Days in a row. Today doesn't break it until the day is over. */
+export function streakOn(day) {
+  const done = new Set(saved.finished);
+  let count = 0;
+  for (let d = done.has(day) ? day : day - 1; done.has(d); d--) count += 1;
+  return count;
+}
+
+export const hasSeenGuide = () => saved.seenGuide;
+
+export function markGuideSeen() {
+  saved.seenGuide = true;
+  store();
 }

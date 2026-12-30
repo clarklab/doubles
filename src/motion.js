@@ -146,6 +146,12 @@ export function confetti(target, count) {
   }
 }
 
+/** Big words that hit the page. */
+export function slam(el) {
+  if (prefersReducedMotion()) return;
+  el.animate({ transform: ["scale(4) rotate(-14deg)", "scale(.86) rotate(3deg)", "scale(1.06) rotate(-4deg)", "rotate(-3deg)"], opacity: [0, 1, 1, 1], offset: [0, 0.4, 0.65, 1] }, { duration: 620, easing: "ease-out" });
+}
+
 /* ---------- The board ---------- */
 
 function snapshot(root) {

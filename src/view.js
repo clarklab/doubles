@@ -69,7 +69,7 @@ export function letterPanel({ tab, doubleLetter, nudge, content }) {
   const button = (name, label) =>
     `<button type="button" data-tab="${name}" data-key="tab-${name}" aria-pressed="${tab === name}"${nudge && name === "double" ? ' class="is-nudged"' : ""}>${label}</button>`;
   return `<section class="panel" data-panel>
-    <div class="tabs is-${tab}" role="group" aria-label="Show">
+    <div class="tabs${tab === "double" ? " is-right" : ""}" role="group" aria-label="Show">
       ${button("letters", "Your letters")}
       ${button("double", doubleLetter ? `Double letter: <b>${doubleLetter}</b>` : "Double a letter")}
     </div>
